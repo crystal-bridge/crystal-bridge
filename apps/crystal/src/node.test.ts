@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createNetServer, type AddressInfo, type Socket } from 'node:net';
 import {
   MAX_CLI_UPDATE_REASON,
   MAX_TALLY_LINK,
@@ -2963,6 +2963,34 @@ describe('startNode', () => {
 
       const conn1 = await nextConnection(harness, 1);
       expect(await waitForFrame(conn1, (f) => f.kind === 'hello')).toMatchObject({ node: 'test' });
+    });
+
+    it('gives up on a dial the hub never answers and dials again', async () => {
+      // Accepts TCP and then says nothing, the way a stalled TLS handshake looks from the Kingdom.
+      const dials: Socket[] = [];
+      const dialed = new EventEmitter();
+      const silent = createNetServer((socket) => {
+        dials.push(socket);
+        dialed.emit('dial');
+      });
+      await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+      const { port } = silent.address() as AddressInfo;
+      try {
+        node = startNode({
+          hubUrl: `ws://127.0.0.1:${port}/node`,
+          node: 'test',
+          sessionFactory,
+          permissionServer,
+          handshakeTimeoutMs: 50,
+        });
+        while (dials.length < 2) await new Promise((resolve) => dialed.once('dial', resolve));
+        expect(dials.length).toBeGreaterThanOrEqual(2);
+      } finally {
+        node?.close();
+        node = undefined;
+        for (const socket of dials) socket.destroy();
+        await new Promise((resolve) => silent.close(resolve));
+      }
     });
 
     it('keeps a socket that answers', async () => {
