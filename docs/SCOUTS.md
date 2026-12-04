@@ -302,6 +302,9 @@ Boards and their tabs show on wide screens only for now.
 - **Folded away:** snoozed items, items set aside (done or dismissed), each with Bring back, and items gone lately.
 - **The Scout itself:** Run now, its schedule and next run, what its last run brought back, why it's paused, why its
   `scout.json` doesn't load, and its recent runs with their outcome, timing, items, reason, the end of stderr and cost.
+  A press says Running… until that run reports, or says the Kingdom didn't answer once the collect and synthesis
+  timeouts have passed. A last run that failed or timed out says why at the top, with what the collector printed, and
+  a press that was skipped says why too.
 
 ## Consult the oracle: the synthesis step
 

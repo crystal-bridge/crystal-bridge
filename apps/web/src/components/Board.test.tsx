@@ -872,6 +872,138 @@ describe('BoardPage', () => {
     });
     expect(onRunNow).toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('that Kingdom is offline');
+    expect(screen.getByRole('button', { name: 'Run now' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('keeps Run now busy until the run it asked for reports, since the hub only queues it', async () => {
+    const view = show();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    });
+    const busy = screen.getByRole('button', { name: 'Running…' });
+    expect(busy.hasAttribute('disabled')).toBe(true);
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+    const again = (runs: ScoutRun[]) =>
+      view.rerender(
+        <BoardPage
+          kingdom="Forge"
+          scout={{ ...view.scout, lastRun: runs[0] }}
+          board={{ ...view.board, runs }}
+          missing={false}
+          now={NOW}
+          onChange={view.onChange}
+          onRunNow={view.onRunNow}
+          onAct={view.onAct}
+          onOpenQuest={view.onOpenQuest}
+          onBack={view.onBack}
+        />,
+      );
+    // A scheduled run that was already under way reports first: not the press's.
+    const scheduled = run({ id: '44444444-4444-4444-8444-444444444444', trigger: 'schedule' });
+    again([scheduled, ...view.board.runs]);
+    expect(screen.getByRole('button', { name: 'Running…' })).toBeTruthy();
+    const pressed = run({
+      id: '33333333-3333-4333-8333-333333333333',
+      trigger: 'now',
+      outcome: 'failed',
+      reason: 'the collector exited with code 1',
+      items: undefined,
+    });
+    again([pressed, scheduled, ...view.board.runs]);
+    expect(screen.getByRole('button', { name: 'Run now' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('hides the last failure while a press waits, then says so when the Kingdom never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const failed = run({ trigger: 'now', outcome: 'failed', reason: 'exit 1', items: undefined });
+      show({ runs: [failed] });
+      expect(screen.getByText(/Last run failed/)).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+      });
+      expect(screen.queryByText(/Last run failed/)).toBeNull();
+      // The default collect timeout, no synthesis, and a minute for the trip.
+      await act(async () => {
+        vi.advanceTimersByTime((120 + 60) * 1000 - 1);
+      });
+      expect(screen.getByRole('button', { name: 'Running…' })).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+      expect(screen.getAllByRole('alert').some((one) => /No answer from Forge/.test(one.textContent ?? ''))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits longer for a Scout that synthesizes or sets its own collect timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      show({
+        scout: {
+          id: 'quest-board',
+          fresh: 0,
+          manifest: {
+            ...manifest,
+            collect: { command: ['./collect.sh'], timeoutSeconds: 600 },
+            synthesize: { prompt: 'synthesize.md' },
+          },
+        },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+      });
+      await act(async () => {
+        vi.advanceTimersByTime((600 + 180 + 60) * 1000 - 1);
+      });
+      expect(screen.getByRole('button', { name: 'Running…' })).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says up top why the last run failed, with what the collector printed, before why it paused', () => {
+    show({
+      scout: { id: 'quest-board', fresh: 0, manifest, paused: 'stopped after 3 failed runs in a row' },
+      runs: [
+        run({
+          id: '22222222-2222-4222-8222-222222222222',
+          trigger: 'now',
+          outcome: 'failed',
+          reason: 'the collector exited with code 1',
+          stderr: "Google's sign-in expired: run `node sign-in.mjs`",
+          items: undefined,
+        }),
+        run(),
+      ],
+    });
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts[0]!.textContent).toMatch(/^Last run failed .* ago: the collector exited with code 1/);
+    expect(within(alerts[0]!).getByText(/sign-in expired/).tagName).toBe('PRE');
+    expect(alerts[1]!.textContent).toContain('Paused');
+  });
+
+  it('says why a run timed out too, and gives a reason when the run has none', () => {
+    show({ runs: [run({ outcome: 'timed-out', items: undefined, reason: undefined })] });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toMatch(/Last run timed out .* ago: no reason given/);
+    expect(alert.querySelector('pre')).toBeNull();
+  });
+
+  it('says when a press was skipped, but not when a scheduled run was', () => {
+    const skipped = (trigger: string) =>
+      run({ trigger, outcome: 'skipped', reason: 'the last run was still running', items: undefined });
+    show({ runs: [skipped('now'), run()] });
+    expect(screen.getByText(/Last run skipped.*the last run was still running/)).toBeTruthy();
+    cleanup();
+    show({ runs: [skipped('schedule'), run()] });
+    expect(screen.queryByText(/Last run skipped/)).toBeNull();
   });
 
   it('says what the last run brought back, and keeps the recent runs folded with how each went', () => {

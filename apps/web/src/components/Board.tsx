@@ -92,6 +92,16 @@ export interface BoardPageProps {
   onPatrolThis?: ((action: string, item: BoardItem) => Promise<void>) | undefined;
 }
 
+/**
+ * How long a press waits for its run to report before the button comes back: the Kingdom's longest collect and
+ * synthesis, and a minute for the trip. The hub only queues a press, so the run's own report is what ends the wait.
+ */
+function runWaitMs(manifest: ScoutManifest | undefined): number {
+  const collect = manifest?.collect.timeoutSeconds ?? 120;
+  const synthesis = manifest?.synthesize ? 180 : 0;
+  return (collect + synthesis + 60) * 1000;
+}
+
 const OUTCOME_DOT: Record<string, string> = {
   succeeded: 'bg-green-500',
   failed: 'bg-red-500',
@@ -519,7 +529,9 @@ export function BoardPage({
 }: BoardPageProps) {
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  const [pressing, setPressing] = useState(false);
+  // A press the hub took: the runs the Board knew then, so the first new run the press caused ends the wait.
+  const [waiting, setWaiting] = useState<ReadonlySet<string> | null>(null);
   // Each item marked seen once while it stays new, so a slow answer doesn't send it again; once it's anything else, it
   // may come back as new and be marked again.
   const asked = useRef(new Set<string>());
@@ -561,15 +573,33 @@ export function BoardPage({
     ).catch(() => {});
   }, [board, now, onChange]);
 
+  // Every press reports a run with trigger `now`, even one skipped or failed before it started.
+  useEffect(() => {
+    if (waiting && board?.runs.some((one) => one.trigger === 'now' && !waiting.has(one.id))) setWaiting(null);
+  }, [waiting, board]);
+
+  // A Kingdom that went quiet, or dropped the press, never reports: the button comes back and says so.
+  const waitMs = runWaitMs(scout?.manifest);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setWaiting(null);
+      setError(`No answer from ${kingdom} after ${Math.round(waitMs / 60_000)} min. Its run may still report.`);
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [waiting, waitMs, kingdom]);
+
   async function runNow(): Promise<void> {
     setError(null);
-    setRunning(true);
+    setPressing(true);
+    const known = new Set((board?.runs ?? []).map((one) => one.id));
     try {
       await onRunNow();
+      setWaiting(known);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      setRunning(false);
+      setPressing(false);
     }
   }
 
@@ -609,6 +639,8 @@ export function BoardPage({
   // A list with a time field reads newest first, like an inbox; the ranking moves to the Counsel pane.
   const sections = boardSections(items, now, mailList ? manifest?.show?.when : undefined);
   const lastRun = board?.runs[0] ?? scout?.lastRun;
+  const running = pressing || waiting !== null;
+  const lastFailed = lastRun && !running && lastRun.outcome !== 'succeeded' && lastRun.outcome !== 'skipped';
   const isMarked = (item: BoardItem) => item.state === 'new' || marked.has(item.id);
   // A checklist keeps what's ticked in place; the other views fold it away with what was dismissed.
   const ticked = view === 'checklist' ? sections.setAside.filter((item) => item.state === 'done') : [];
@@ -893,6 +925,7 @@ export function BoardPage({
                   <button
                     type="button"
                     disabled={running}
+                    aria-busy={running}
                     title={
                       manifest.synthesize?.when === 'now'
                         ? `Collects now, then asks ${hint('synthesis')} to rank the list if it changed since the last press, which may spend plan usage`
@@ -901,7 +934,7 @@ export function BoardPage({
                     onClick={() => void runNow()}
                     className="rounded-md bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
                   >
-                    {running ? 'Asking…' : 'Run now'}
+                    {running ? 'Running…' : 'Run now'}
                   </button>
                 )}
               </span>
@@ -936,6 +969,21 @@ export function BoardPage({
                 );
               })}
             </dl>
+            {lastFailed && (
+              <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+                <p>{`Last run ${lastRun.outcome.replace(/-/g, ' ')} ${ago(lastRun.finishedAt ?? lastRun.startedAt, now)} ago: ${lastRun.reason ?? 'no reason given'}`}</p>
+                {lastRun.stderr && (
+                  <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-red-50 p-2 text-xs dark:bg-red-950/40">
+                    {lastRun.stderr.trim()}
+                  </pre>
+                )}
+              </div>
+            )}
+            {lastRun && !running && lastRun.outcome === 'skipped' && lastRun.trigger === 'now' && (
+              <p className="text-sm text-neutral-500">
+                {`Last run skipped ${ago(lastRun.startedAt, now)} ago: ${lastRun.reason ?? 'no reason given'}`}
+              </p>
+            )}
             {scout?.paused && (
               <p role="alert" className="whitespace-pre-wrap text-sm text-amber-700 dark:text-amber-400">
                 {`Paused: ${scout.paused}`}
