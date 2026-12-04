@@ -301,7 +301,17 @@ describe.skipIf(process.platform === 'win32')('a Cast on the Kingdom itself', ()
     for (const summons of running) summons.close();
     await new Promise((resolve) => setTimeout(resolve, 50));
     stopJobs();
-    rmSync(home, { recursive: true, force: true });
+    // A job still running can write between rmSync listing a folder and removing it. rmSync's own maxRetries retries
+    // only that removal, so try the whole call again, which lists the folder anew (#220).
+    for (let tries = 1; ; tries++) {
+      try {
+        rmSync(home, { recursive: true, force: true });
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOTEMPTY' || tries === 5) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
   });
 
   const spawnOn = (_target: Target) =>
@@ -327,6 +337,15 @@ describe.skipIf(process.platform === 'win32')('a Cast on the Kingdom itself', ()
     made.start({ session: SESSION, summon: HERE, command, onFinish: 'notify', ...extra });
   const final = (id: string) => until(() => reports.find((cast) => cast.id === id && cast.state !== 'running'));
   const folder = (id: string) => join(home, '.crystal-bridge', 'summons', id);
+  /**
+   * Waits for a freed job's last write, the finished line after `exit`, so the teardown doesn't race it (#220). A test
+   * that frees a held job as its last step needs this; one that awaits `final` has it already.
+   */
+  const finished = (id: string) =>
+    until(() => {
+      const log = join(folder(id), 'log');
+      return existsSync(log) && readFileSync(log, 'utf8').endsWith(`${FINISHED_LINE}\n`);
+    });
 
   it('gives up holding when nothing ever releases the job', async () => {
     const cast = await start(summons(), `${holdFor('release', 2)}; echo gave up`);
@@ -552,6 +571,7 @@ describe.skipIf(process.platform === 'win32')('a Cast on the Kingdom itself', ()
       made.close();
       await until(() => tails(cast.id) === '');
       writeFileSync(join(home, 'release'), '');
+      await finished(cast.id);
     });
   });
 
@@ -761,6 +781,7 @@ describe.skipIf(process.platform === 'win32')('a Cast on the Kingdom itself', ()
     writeFileSync(join(folder(cast.id), 'exit'), '-1073741819\n');
     expect(await final(cast.id)).toMatchObject({ state: 'failed', exitCode: -1073741819 });
     writeFileSync(join(home, 'release'), '');
+    await finished(cast.id);
   });
 
   it('gives the job the umask of the login, not the wrapper’s own', async () => {
