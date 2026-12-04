@@ -5,7 +5,7 @@
 # A restart cuts off any turn in progress, so this waits (up to CRYSTAL_DRAIN_SECONDS, default 600) until no
 # session on the node is mid-turn, including ones waiting on an approval. --force restarts without waiting.
 # The first deploy issues the node's token on the Airship and writes it straight into the node's env file;
-# it is never printed or stored here. The node needs Node 22+, pnpm, a signed-in `claude`, Tailscale and
+# it is never printed or stored here. The node needs Node 22.22.2+, 24.15+ or 26+, pnpm, a signed-in `claude`, Tailscale and
 # lingering enabled for its user (sudo loginctl enable-linger <user>), so the service runs without a login.
 set -euo pipefail
 source "$(dirname "$0")/lib/deploy.sh"

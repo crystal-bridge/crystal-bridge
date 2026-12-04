@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ships the pushed main to an Airship host over SSH and (re)starts it there. Safe to re-run.
 # Usage: scripts/deploy-airship.sh <ssh-host> [allowed-tailnet-login] [--branch] [--rollback]
-# The host needs Node 22+, pnpm, passwordless sudo and Tailscale. Nothing is pulled from GitHub there.
+# The host needs Node 22.22.2+, 24.15+ or 26+, pnpm, passwordless sudo and Tailscale. Nothing is pulled from GitHub there.
 # --rollback switches the host back to its previous release instead of shipping; see scripts/lib/deploy.sh.
 set -euo pipefail
 source "$(dirname "$0")/lib/deploy.sh"

@@ -22,6 +22,7 @@ import {
   hubHttpUrl,
   hubSocketUrl,
   launchdPlist,
+  nodeSupported,
   portTaken,
   runAdopt,
   runJoin,
@@ -219,7 +220,7 @@ describe('join and leave', () => {
       user: 'me',
       uid: 501,
       version: '0.2.0',
-      nodeVersion: '22.12.0',
+      nodeVersion: '22.22.2',
       mainPath: join(npx, 'node_modules/@crystal-bridge/kingdom/dist/main.js'),
       nodeBin: '/opt/node/bin/node',
       path: `/c/_npx/ab/node_modules/.bin:/opt/node/bin:/usr/bin`,
@@ -565,7 +566,26 @@ describe('join and leave', () => {
     };
 
     onUnix('refuses a node older than the package needs', async () => {
-      await refusedBeforeSpending({ ...deps(), nodeVersion: '20.11.0' }, /Node 22.*20\.11\.0/);
+      await refusedBeforeSpending({ ...deps(), nodeVersion: '20.11.0' }, /Node 22\.22\.2.*20\.11\.0/);
+    });
+
+    // The sigstore packages the Kingdom verifies releases with need these (#327).
+    onUnix.each(['22.22.1', '23.11.0', '24.14.9', '25.2.0'])(
+      'refuses Node %s, which its dependencies reject',
+      async (v) => {
+        await refusedBeforeSpending(
+          { ...deps(), nodeVersion: v },
+          new RegExp(`Node 22\\.22\\.2.*${v.replaceAll('.', '\\.')}`),
+        );
+      },
+    );
+
+    it.each(['22.22.2', '22.23.5', '24.15.0', '26.0.0', '27.1.0'])('takes Node %s', (v) => {
+      expect(nodeSupported(v)).toBe(true);
+    });
+
+    it.each(['20.11.0', '22.0.0', '22.22.1', '23.99.0', '24.14.9', '25.99.99'])('turns down Node %s', (v) => {
+      expect(nodeSupported(v)).toBe(false);
     });
 
     onUnix('refuses Linux with no user service manager to reach', async () => {

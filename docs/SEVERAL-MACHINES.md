@@ -12,7 +12,7 @@ token per Kingdom (`AIRSHIP_NODES`).
 Start the hub with the deploy script, which ships the pushed `main` over SSH. Run it from a clean checkout of `main`. The
 hub host needs:
 
-- Node 22+ and pnpm, installed where `sudo` and systemd find them, which rules out a per-user install such as nvm
+- Node 22.22.2+, 24.15+ or 26+ and pnpm, installed where `sudo` and systemd find them, which rules out a per-user install such as nvm
 - Passwordless `sudo` for your SSH user
 - Tailscale, signed in, with HTTPS certificates allowed on the tailnet (the DNS page of its admin console)
 
@@ -25,7 +25,7 @@ behind. To have them follow the hub, put it on a release first, with `scripts/de
 ([Moving onto packages](./OPERATIONS.md#moving-onto-packages)).
 
 Then add each machine from the app: open **Config**, name the new Kingdom under **Add Kingdom**, and run the command it
-gives you on that machine. It needs Node 22+ and Claude Code signed in, and only outbound HTTPS: no SSH or inbound
+gives you on that machine. It needs Node 22.22.2+, 24.15+ or 26+ and Claude Code signed in, and only outbound HTTPS: no SSH or inbound
 ports. On Linux it asks for sudo once, so the Kingdom keeps running after you log out. To remove a Kingdom, use **Remove**
 on its Castle, then run the command it shows on that machine. Its Quests stay as history unless you then choose
 **Forget** there. Linux, macOS and Windows are supported.

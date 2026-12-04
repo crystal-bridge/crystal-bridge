@@ -66,7 +66,8 @@ export function AddKingdom({
       {command && (
         <>
           <p className="text-xs text-neutral-500">
-            Run this on the new machine within 10 minutes. It needs Node 22+ and Claude Code signed in, and works once.
+            Run this on the new machine within 10 minutes. It needs Node 22.22.2+, 24.15+ or 26+ and Claude Code signed
+            in, and works once.
           </p>
           <code aria-label="Install command" className="block select-all break-all rounded bg-black/10 p-1.5 text-xs">
             {command}
