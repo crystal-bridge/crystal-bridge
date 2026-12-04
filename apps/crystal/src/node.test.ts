@@ -15,11 +15,15 @@ import {
   type HubScoutQuest,
 } from '@crystal-bridge/protocol';
 import { WebSocketServer } from 'ws';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PermissionDecision, PermissionRequest } from './permissions.js';
 import { createLibrary, type Library } from './library.js';
 import { startNode, surviveRejections, type CrystalNode, type SessionFactory, type SessionLike } from './node.js';
 import type { ActResult, QuestStart } from './scouts.js';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-node-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 // Captured before any test fakes the global timers, so test-side waits for real socket I/O
 // keep working even while a test is driving reconnection with `vi.useFakeTimers()`.
@@ -1559,7 +1563,7 @@ describe('startNode', () => {
   });
 
   function createNode(extra: Partial<Parameters<typeof startNode>[0]> = {}): CrystalNode {
-    attachmentsBase = mkdtempSync(join(tmpdir(), 'cb-node-files-'));
+    attachmentsBase = mkdtempSync(join(testRoot, 'files-'));
     node = startNode({
       hubUrl: harness.url,
       node: 'test',
@@ -1576,7 +1580,7 @@ describe('startNode', () => {
     let library: Library | undefined;
 
     beforeEach(() => {
-      libraryDir = mkdtempSync(join(tmpdir(), 'cb-node-library-'));
+      libraryDir = mkdtempSync(join(testRoot, 'library-'));
       library = undefined;
     });
     afterEach(() => {
@@ -1681,8 +1685,8 @@ describe('startNode', () => {
   ] as const)(
     'tells the factory the Library, and grants its folder only with libraryQuests=%s (#290)',
     async (quests, granted) => {
-      const libDir = mkdtempSync(join(tmpdir(), 'cb-node-library-'));
-      const attachmentsDir = mkdtempSync(join(tmpdir(), 'cb-node-attach-'));
+      const libDir = mkdtempSync(join(testRoot, 'library-'));
+      const attachmentsDir = mkdtempSync(join(testRoot, 'attach-'));
       const lib = createLibrary({ dir: libDir, log: () => {}, onChange: () => {} });
       await lib.start();
       try {
@@ -1703,7 +1707,7 @@ describe('startNode', () => {
   );
 
   it('saves files sent with a prompt or follow-up, names them in the text, and removes them on close', async () => {
-    const attachmentsDir = mkdtempSync(join(tmpdir(), 'cb-node-attach-'));
+    const attachmentsDir = mkdtempSync(join(testRoot, 'attach-'));
     createNode({ attachmentsDir });
     const conn = await nextConnection(harness, 0);
     await waitForFrame(conn, (f) => f.kind === 'hello');
@@ -1888,7 +1892,7 @@ describe('startNode', () => {
 
     // A read-only parent stops the removal; Windows folders don't take that mode.
     it.skipIf(process.platform === 'win32')('still records the close when its files cannot be removed', async () => {
-      const attachmentsDir = mkdtempSync(join(tmpdir(), 'cb-node-attach-'));
+      const attachmentsDir = mkdtempSync(join(testRoot, 'attach-'));
       const session = randomUUID();
       createNode({ attachmentsDir });
       const conn = await hello();
@@ -1917,7 +1921,7 @@ describe('startNode', () => {
   });
 
   it("reports files it couldn't save instead of sending the follow-up without them", async () => {
-    const blocked = join(mkdtempSync(join(tmpdir(), 'cb-node-attach-')), 'not-a-folder');
+    const blocked = join(mkdtempSync(join(testRoot, 'attach-')), 'not-a-folder');
     writeFileSync(blocked, '');
     createNode({ attachmentsDir: blocked });
     const conn = await nextConnection(harness, 0);

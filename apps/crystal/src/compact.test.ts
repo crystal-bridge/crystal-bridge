@@ -1,13 +1,17 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { compactWindow } from './compact.js';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-compact-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 const MODEL = 'model-x';
 
 function dirs(files: { user?: unknown; project?: unknown; local?: unknown } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'cb-compact-'));
+  const root = mkdtempSync(join(testRoot, 'compact-'));
   const configDir = join(root, 'config');
   const cwd = join(root, 'work');
   mkdirSync(configDir);

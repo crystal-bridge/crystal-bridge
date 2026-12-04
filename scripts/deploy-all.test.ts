@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-deploy-all-tests-'));
+after(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 const SCRIPT = new URL('./deploy-all.sh', import.meta.url).pathname;
 
 function run(config: string | undefined, ...args: string[]) {
-  const home = mkdtempSync(join(tmpdir(), 'cb-deploy-all-'));
+  const home = mkdtempSync(join(testRoot, 'deploy-all-'));
   if (config !== undefined) {
     mkdirSync(join(home, '.config', 'crystal-bridge'), { recursive: true });
     writeFileSync(join(home, '.config', 'crystal-bridge', 'deploy.env'), config);
