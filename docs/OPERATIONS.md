@@ -280,7 +280,7 @@ there (`joinCommand` in `packages/protocol`). The hub needs `AIRSHIP_NODES` for 
 `crystal-bridge-kingdom join <hub-url> <code>`. From npm it's `npx --yes @crystal-bridge/kingdom@<version> join
 https://hub.example.com <code>`, with `<version>` the hub's own. npm holds full releases and pre-releases from 0.7.0
 on, never edge builds, so for a hub on an edge build or anything before 0.7.0, use the command Add Kingdom shows, which
-fetches the release's tarball. It checks that Node is 22 or newer, that Claude Code is
+fetches the release's tarball. It checks that Node is 22.22.2+, 24.15+ or 26+, that Claude Code is
 installed and signed in (it reads only the `loggedIn` field of `claude auth status`), that the service manager can be
 reached (`systemctl --user`, launchd's session for this user, or Task Scheduler, which it has take a throwaway task) and
 that port 7711 is free. It then copies itself to `~/.local/share/crystal-bridge/releases/<version>`, because npx's own

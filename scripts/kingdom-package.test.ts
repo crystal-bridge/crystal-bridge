@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { NODE_RANGE } from '../apps/crystal/src/join.ts';
 
 import { KINGDOM_PACKAGE } from '../packages/protocol/src/index.js';
 
@@ -38,6 +39,6 @@ describe('the Kingdom package', () => {
   });
 
   it('states the Node version it runs on', () => {
-    assert.equal(manifest.engines.node, '>=22');
+    assert.equal(manifest.engines.node, NODE_RANGE);
   });
 });

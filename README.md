@@ -102,7 +102,7 @@ If you need API-key billing or want to offer it to others, read those terms firs
   see the latest Claude Code version (`AIRSHIP_CLI_CHECK=off` stops that), to GitHub to see this project's latest
   release (`AIRSHIP_RELEASE_CHECK=off` stops that), and, if you turn on Web Push, to your browsers' push services. A Kingdom that updates itself talks to GitHub, Sigstore and npm to fetch and check a
   release (`CRYSTAL_SELF_UPDATE=off` stops that). Nothing about you or your sessions is sent. Fonts and art are bundled.
-- **Where it runs:** the hub on Linux and macOS, and Kingdoms on those and Windows, with Node 22 or newer; the web app
+- **Where it runs:** the hub on Linux and macOS, and Kingdoms on those and Windows, with Node 22.22.2+, 24.15+ or 26+; the web app
   in current Chrome, Firefox and Safari, including as an [installed app](docs/INSTALL-APP.md) on a phone.
 - **A personal project.** Pull requests are welcome (see `CONTRIBUTING.md`); there are no support promises.
 
@@ -115,7 +115,7 @@ you run Claude Code on. The hub can sit on your tailnet, or anywhere you can giv
 ### One machine
 
 <!-- #region one-machine -->
-You need Node 22+, pnpm (`npm install -g pnpm`, or `corepack enable` where your Node has it), and Claude Code installed
+You need Node 22.22.2+, 24.15+ or 26+, pnpm (`npm install -g pnpm`, or `corepack enable` where your Node has it), and Claude Code installed
 and signed in (run `claude` once). The hub doesn't run on Windows, so a Windows PC needs a hub on another machine.
 
 ```sh

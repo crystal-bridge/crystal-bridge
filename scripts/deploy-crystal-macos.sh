@@ -5,7 +5,7 @@
 # Like scripts/deploy-crystal.sh (releases under ~/.local/share/crystal-bridge, three kept, --rollback, waiting up
 # to CRYSTAL_DRAIN_SECONDS for turns to finish), but local: no SSH to the node, launchd instead of systemd.
 # The first run issues the node's token on the Airship and writes it straight into the env file; it is never
-# printed. Needs Node 22+, pnpm, a signed-in `claude` and Tailscale on the Mac.
+# printed. Needs Node 22.22.2+, 24.15+ or 26+, pnpm, a signed-in `claude` and Tailscale on the Mac.
 #
 # --when-idle schedules the deploy instead of running it, so a Quest on this Mac can update its own Crystal: a
 # one-off launchd job (outside the Crystal job, so the restart doesn't kill it) waits until no session is busy,

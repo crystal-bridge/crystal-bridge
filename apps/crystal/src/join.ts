@@ -27,8 +27,31 @@ const DEFAULT_MCP_PORT = '7701';
 /** How long `adopt` waits for Quests, as a deploy scheduled for an idle moment does. */
 const ADOPT_WAIT_SECONDS = 3600;
 const ADOPT_POLL_SECONDS = 5;
-/** The package's `engines`, which npx only warns about. */
-const MIN_NODE_MAJOR = 22;
+/**
+ * The Nodes the packages promise in `engines.node`, which npx only warns about, so `join` checks it itself. It is what
+ * the sigstore packages that verify releases accept (#327). `scripts/node-engines.test.ts` holds both package.json
+ * files and every runtime dependency to it.
+ */
+export const NODE_RANGE = '^22.22.2 || ^24.15.0 || >=26.0.0';
+/** NODE_RANGE as data: a major and the lowest minor.patch it takes; the last entry covers every later major too. */
+const NODE_FLOORS: readonly [major: number, minor: number, patch: number][] = [
+  [22, 22, 2],
+  [24, 15, 0],
+  [26, 0, 0],
+];
+
+/**
+ * Whether a Node version (as in `process.versions.node`) is inside NODE_RANGE. A prerelease counts as its release, so a
+ * nightly at exactly a floor passes where semver wouldn't; release builds agree (`scripts/node-engines.test.ts`).
+ */
+export function nodeSupported(version: string): boolean {
+  const [major = 0, minor = 0, patch = 0] = version.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const last = NODE_FLOORS[NODE_FLOORS.length - 1]!;
+  const floor = major > last[0] ? last : NODE_FLOORS.find(([m]) => m === major);
+  if (!floor) return false;
+  const [, minMinor, minPatch] = floor;
+  return minor > minMinor || (minor === minMinor && patch >= minPatch);
+}
 /** How long a new service gets to answer on its port before `join` calls it failed. */
 const START_WAIT_SECONDS = 20;
 
@@ -266,8 +289,10 @@ async function checkMachine(deps: JoinDeps, where: Layout): Promise<string> {
   if (deps.platform !== 'linux' && deps.platform !== 'darwin' && deps.platform !== 'win32') {
     throw new Error('This installer runs on Linux, macOS and Windows.');
   }
-  if (Number.parseInt(deps.nodeVersion, 10) < MIN_NODE_MAJOR) {
-    throw new Error(`A Kingdom needs Node ${MIN_NODE_MAJOR} or newer, and this is Node ${deps.nodeVersion}.`);
+  if (!nodeSupported(deps.nodeVersion)) {
+    throw new Error(
+      `A Kingdom needs Node 22.22.2 or newer on 22, 24.15.0 or newer on 24, or 26 and later, and this is Node ${deps.nodeVersion}.`,
+    );
   }
   if (existsSync(where.envFile) && /^CRYSTAL_TOKEN=./m.test(readFileSync(where.envFile, 'utf8'))) {
     throw new Error(
