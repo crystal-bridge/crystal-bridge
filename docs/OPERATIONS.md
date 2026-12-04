@@ -606,7 +606,8 @@ host does this to `tailscale serve`), or a machine loses power. So each end ping
 link that was silent for a whole interval. A Kingdom then reconnects by itself within about a minute, resending anything
 the hub never acknowledged, and a vanished Kingdom leaves the list as quickly. Each logs it: the Kingdom says "the hub
 stopped answering", the hub "a Kingdom stopped answering". Pings are WebSocket control frames, so either side can be
-updated first. A Quest keeps running through all of this.
+updated first. A Quest keeps running through all of this. A dial that never opens, for example one stalled in the TLS
+handshake, counts as failed after 15 seconds, and the Kingdom tries again.
 
 The hub pings browser tabs the same way, and browsers answer by themselves. It drops a tab that stopped answering, and
 one that fell more than 32 MiB behind, and either catches up from where it was when it reconnects. A long Quest's replay

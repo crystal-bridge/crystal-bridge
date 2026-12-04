@@ -198,6 +198,8 @@ export interface StartNodeOptions {
   scanMs?: number;
   /** How often to check the hub is still there. Default `HEARTBEAT_MS`. */
   heartbeatMs?: number;
+  /** How long a dial may take to open before it counts as failed and is retried. Default 15 s. */
+  handshakeTimeoutMs?: number;
 }
 
 /** Where `startNode` finds sessions run outside the bridge (`transcripts.ts` in production). */
@@ -272,6 +274,8 @@ const MAX_BACKOFF_MS = 30000;
  * accepted. Backing off until then keeps a refused Kingdom from redialling every second against the hub's dial limit.
  */
 const ACCEPTED_AFTER_MS = 5000;
+/** Without it a dial that stalls (say, mid TLS handshake) never errors or closes, so it is never retried (#334). */
+const HANDSHAKE_TIMEOUT_MS = 15_000;
 
 interface SessionState {
   seq: number;
@@ -1319,7 +1323,10 @@ export function startNode(options: StartNodeOptions): CrystalNode {
 
   function connect(): void {
     if (closed) return;
-    const ws = new WebSocket(hubUrl, token ? { headers: { authorization: `Bearer ${token}` } } : {});
+    const ws = new WebSocket(hubUrl, {
+      handshakeTimeout: options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS,
+      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+    });
     socket = ws;
     let accepted: NodeJS.Timeout | undefined;
 
