@@ -3,10 +3,14 @@ import { EventEmitter } from 'node:events';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { HookBus, InteractiveSession, type PtyLike, type PtySpawn } from './interactive.js';
 import type { ClaudeSessionEvent } from './session.js';
 import { liveTranscriptEvent } from './transcripts.js';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-interactive-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 const SESSION = '11111111-1111-4111-8111-111111111111';
 
@@ -43,7 +47,7 @@ interface Spawned {
 }
 
 function harness(overrides: Partial<ConstructorParameters<typeof InteractiveSession>[0]> = {}, Pty = FakePty) {
-  const dir = mkdtempSync(join(tmpdir(), 'cb-interactive-'));
+  const dir = mkdtempSync(join(testRoot, 'interactive-'));
   const transcript = join(dir, `${SESSION}.jsonl`);
   writeFileSync(transcript, '');
   const spawned: Spawned[] = [];

@@ -1,14 +1,18 @@
-import { mkdtempSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { removeAttachments, safeName, saveAttachments, withAttachments } from './attachments.js';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-attachments-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 const SESSION = '11111111-1111-4111-8111-111111111111';
 
 describe('attachments', () => {
   it('saves each file in a private folder for its session and gives back the paths', () => {
-    const base = mkdtempSync(join(tmpdir(), 'cb-attach-'));
+    const base = mkdtempSync(join(testRoot, 'attach-'));
     const paths = saveAttachments(
       SESSION,
       [

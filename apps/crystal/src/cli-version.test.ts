@@ -1,9 +1,13 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MAX_CLI_UPDATE_REASON } from '@crystal-bridge/protocol';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { cachedCliVersion, execCliUpdate, parseCliVersion } from './cli-version.js';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-cli-version-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 describe('parseCliVersion', () => {
   it('takes the version from what the CLI prints', () => {
@@ -49,14 +53,14 @@ describe('cachedCliVersion', () => {
 // Its fake CLI is a shell script.
 describe.skipIf(process.platform === 'win32')('execCliUpdate', () => {
   const script = (body: string) => {
-    const dir = mkdtempSync(join(tmpdir(), 'cb-cli-update-'));
+    const dir = mkdtempSync(join(testRoot, 'cli-update-'));
     const bin = join(dir, 'fake-cli');
     writeFileSync(bin, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     return bin;
   };
 
   it('runs the CLI-s own update command and nothing else', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cb-cli-update-'));
+    const dir = mkdtempSync(join(testRoot, 'cli-update-'));
     const seen = join(dir, 'args');
     await execCliUpdate(script(`echo "$@" > ${seen}`), process.env)();
     expect(readFileSync(seen, 'utf8').trim()).toBe('update');

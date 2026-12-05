@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-snapshot-tests-'));
+after(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 const SCRIPT = new URL('./publish-snapshot.sh', import.meta.url).pathname;
 
@@ -15,7 +19,7 @@ function git(cwd: string, ...args: string[]) {
 
 /** A source repo with two commits, the first by a personal identity, and a noreply identity in its local config. */
 function source() {
-  const dir = mkdtempSync(join(tmpdir(), 'cb-snapshot-src-'));
+  const dir = mkdtempSync(join(testRoot, 'snapshot-src-'));
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.name', 'someone');
   git(dir, 'config', 'user.email', 'someone@users.noreply.github.com');
@@ -36,7 +40,7 @@ function run(cwd: string, ...args: string[]) {
 describe('publish-snapshot.sh', () => {
   it('builds a one-commit repository of the tree under the repo-local identity', () => {
     const src = source();
-    const out = join(mkdtempSync(join(tmpdir(), 'cb-snapshot-out-')), 'snap');
+    const out = join(mkdtempSync(join(testRoot, 'snapshot-out-')), 'snap');
     const res = run(src, out, 'main');
     assert.equal(res.status, 0, res.stderr);
     assert.equal(git(out, 'rev-list', '--count', 'HEAD'), '1');
@@ -53,7 +57,7 @@ describe('publish-snapshot.sh', () => {
 
   it('refuses an output folder that already has something in it', () => {
     const src = source();
-    const out = mkdtempSync(join(tmpdir(), 'cb-snapshot-out-'));
+    const out = mkdtempSync(join(testRoot, 'snapshot-out-'));
     writeFileSync(join(out, 'x'), '');
     const res = run(src, out, 'main');
     assert.equal(res.status, 2);

@@ -2,14 +2,18 @@ import { QUEST_PROMPT, questPrompt } from './permissions.js';
 import type { TurnChanges } from './changes.js';
 import type { DescriptionReporter } from './descriptions.js';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { spawn as realSpawn, type spawn as nodeSpawn } from 'node:child_process';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClaudeSession, type ClaudeSessionEvent } from './session.js';
+
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-session-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'test', 'fixtures');
 
@@ -442,7 +446,7 @@ describe('ClaudeSession', () => {
   describe('when a process cannot start', () => {
     /** A file as the folder: Node throws ENOTDIR from `spawn` itself, where a missing folder is an 'error' event. */
     const notAFolder = () => {
-      const file = join(mkdtempSync(join(tmpdir(), 'cb-session-')), 'file');
+      const file = join(mkdtempSync(join(testRoot, 'session-')), 'file');
       writeFileSync(file, '');
       return file;
     };

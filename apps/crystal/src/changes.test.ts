@@ -2,11 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { FINISH_CEILING_MS, gitChanges, reportChanges } from './changes.js';
 
+// One temp root per run, removed at the end, so the suite leaves nothing behind (#323).
+const testRoot = mkdtempSync(join(tmpdir(), 'cb-changes-tests-'));
+afterAll(() => rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+
 function repo() {
-  const dir = mkdtempSync(join(tmpdir(), 'cb-changes-'));
+  const dir = mkdtempSync(join(testRoot, 'changes-'));
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: dir });
   git('init', '-q');
@@ -55,7 +59,7 @@ describe('gitChanges', () => {
   });
 
   it('counts everything in a repository with no commits yet', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cb-changes-'));
+    const dir = mkdtempSync(join(testRoot, 'changes-'));
     execFileSync('git', ['init', '-q'], { cwd: dir });
     const changes = gitChanges(dir);
     await changes.begin();
@@ -76,7 +80,7 @@ describe('gitChanges', () => {
   });
 
   it('reports nothing for a folder that is not a repository, or a turn it never saw begin', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cb-changes-'));
+    const dir = mkdtempSync(join(testRoot, 'changes-'));
     const changes = gitChanges(dir);
     expect(await changes.finish()).toBeUndefined();
     await changes.begin();
