@@ -1323,14 +1323,19 @@ export function startNode(options: StartNodeOptions): CrystalNode {
 
   function connect(): void {
     if (closed) return;
-    const ws = new WebSocket(hubUrl, {
-      handshakeTimeout: options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS,
-      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-    });
+    const ws = new WebSocket(hubUrl, token ? { headers: { authorization: `Bearer ${token}` } } : {});
     socket = ws;
     let accepted: NodeJS.Timeout | undefined;
+    // Our own timer rather than ws's `handshakeTimeout`: that one goes to the HTTP request's `timeout`, and with it
+    // Windows CI stalled an open link for seconds at a time (#339 follow-up). Terminating emits error and close.
+    const dialing = setTimeout(() => {
+      log('the hub did not answer the dial, trying again');
+      ws.terminate();
+    }, options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS);
+    dialing.unref?.();
 
     ws.on('open', () => {
+      clearTimeout(dialing);
       log('connected to the hub');
       accepted = setTimeout(() => {
         backoffMs = INITIAL_BACKOFF_MS;
@@ -1376,6 +1381,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
     ws.on('message', (data) => handleMessage(data));
 
     ws.on('close', (code, reason) => {
+      clearTimeout(dialing);
       clearTimeout(accepted);
       if (socket === ws) socket = null;
       // Still retried: updating the hub can end the refusal.

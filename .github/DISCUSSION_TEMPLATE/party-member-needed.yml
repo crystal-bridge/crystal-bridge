@@ -10,7 +10,7 @@ body:
     attributes:
       label: The setup we need
       description: The machine, OS, network and accounts this needs, and anything it must not be, such as a machine already in use.
-      placeholder: One Windows 11 PC signed in to a domain account, with Node 22 or newer and Claude Code signed in.
+      placeholder: One Windows 11 PC signed in to a domain account, with Node 22.22.2+, 24.15+ or 26+ and Claude Code signed in.
     validations:
       required: true
   - type: textarea
