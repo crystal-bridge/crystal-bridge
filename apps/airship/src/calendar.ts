@@ -18,12 +18,13 @@ import {
 import {
   dayNumber,
   dayText,
-  firstDay,
+  eventDays,
+  firstEventDay,
   instantAt,
   recurrenceOf,
-  type Repeat,
   repeatDays,
   repeatOf,
+  zoneKnown,
 } from '@crystal-bridge/schedule';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -93,32 +94,6 @@ function toEvent(row: Row): CalendarEvent {
   };
 }
 
-/** An event's repeat with the day it starts, or why it can't be followed. */
-function seriesOf(when: CalendarWhen): { repeat: Repeat; start: number; skipped: Set<number> } | string {
-  const start = dayNumber('date' in when ? when.date : when.start.slice(0, 10));
-  if (start === undefined) return `${'date' in when ? when.date : when.start} is no day`;
-  // Every time of an event is at its one time of day, so the day says which; an `except` for another time is no time.
-  const skipped = (when.except ?? []).filter((one) => 'date' in when || one.slice(10) === when.start.slice(10));
-  const repeat = repeatOf(when.rule ?? 'FREQ=DAILY;COUNT=1');
-  if (typeof repeat === 'string') return repeat;
-  return { repeat, start, skipped: new Set(skipped.map((one) => dayNumber(one.slice(0, 10))!)) };
-}
-
-/** The days an event starts on from `from` until `to`. */
-function startDays(when: CalendarWhen, from: number, to: number): number[] {
-  const series = seriesOf(when);
-  if (typeof series === 'string') return [];
-  return repeatDays(series.repeat, series.start, from, to).filter((day) => !series.skipped.has(day));
-}
-
-/** Why an event is never on, or nothing for one that is. */
-function neverFalls(when: CalendarWhen): string | undefined {
-  const series = seriesOf(when);
-  if (typeof series === 'string') return series;
-  if (firstDay(series.repeat, series.start, series.skipped) !== undefined) return undefined;
-  return 'that repeat never comes round, or not for decades';
-}
-
 /** The day in UTC a time falls on, counted as `dayNumber` does. */
 const dayOf = (time: number) => Math.floor(time / DAY_MS);
 
@@ -136,13 +111,13 @@ export function eventEntries(event: CalendarEvent, from: number, to: number): Ca
   const [first, last] = [dayOf(from) - 1, dayOf(to) + 2];
   if ('date' in when)
     // The reader's own days, so what's on the days about the page is given too.
-    return startDays(when, first - when.days + 1, last).map((day) => {
+    return eventDays(when, first - when.days + 1, last).map((day) => {
       const at = dayText(day);
       return { ...shared, key: `event:${event.id}:${at}`, at, date: at, days: when.days };
     });
   const clock = when.start.slice(10);
   const length = when.minutes * 60_000;
-  return startDays(when, first - Math.ceil(length / DAY_MS), last).flatMap((day) => {
+  return eventDays(when, first - Math.ceil(length / DAY_MS), last).flatMap((day) => {
     // `at` is the time the rule gives, even on the day daylight saving skips it and it's an hour later.
     const at = `${dayText(day)}${clock}`;
     const start = instantAt(at, when.timezone);
@@ -166,7 +141,7 @@ function crowded(times: readonly number[]): Set<number> {
   return found;
 }
 
-/** A cron's or a single time's times from `from` until `to`. */
+/** A cron's or a single time's times from `from` until `to`, or enough of them to say it's frequent. */
 function cronTimes(schedule: Schedule, from: number, to: number): number[] {
   const times: number[] = [];
   const recurrence = recurrenceOf(schedule);
@@ -175,6 +150,8 @@ function cronTimes(schedule: Schedule, from: number, to: number): number[] {
     const next = recurrence.next(after);
     if (next === undefined || next >= to) break;
     times.push(next);
+    const eighth = times.at(-FREQUENT);
+    if (eighth !== undefined && next - eighth < WITHIN_MS) break;
     after = next;
   }
   return times;
@@ -202,7 +179,9 @@ function patrolTimes(schedule: Schedule, from: number, to: number): number[] | u
   const step = /^FREQ=(HOURLY|MINUTELY)$/.exec(rest[0] ?? '');
   const every = /^INTERVAL=([1-9]\d{0,4})$/.exec(rest[1] ?? 'INTERVAL=1');
   const start = Date.parse(`${schedule.start.slice(0, 16)}Z`);
-  if (Number.isNaN(start) || !zoneKnown(timezone)) return undefined;
+  // Crystal keeps a start's seconds, and a start long past makes a long walk; its Kingdom says when those run.
+  const plain = /^(:00(\.0+)?)?$/.test(schedule.start.slice(16)) && schedule.start >= '1900';
+  if (Number.isNaN(start) || !plain || !zoneKnown(timezone)) return undefined;
   const instants = (walls: number[]) =>
     [...new Set(walls.map((wall) => instantAt(new Date(wall).toISOString().slice(0, 16), timezone)))]
       .sort((a, b) => a - b)
@@ -215,7 +194,9 @@ function patrolTimes(schedule: Schedule, from: number, to: number): number[] | u
   if (step && every && rest.length <= 2 && Object.keys(clocks).length === 0) {
     const ms = Number(every[1]) * (step[1] === 'HOURLY' ? 60 : 1) * 60_000;
     const walls: number[] = [];
-    let wall = start + Math.max(0, Math.floor((from - DAY_MS - start) / ms)) * ms;
+    // The clock there as the page starts, and a few hours before, as the clocks can change between.
+    const there = from + (from - instantAt(new Date(from).toISOString().slice(0, 16), timezone)) - 3 * 60 * 60_000;
+    let wall = start + Math.max(0, Math.floor((there - start) / ms)) * ms;
     for (; wall < to + DAY_MS && walls.length < MAX_TIMES; wall += ms) if (kept(wall)) walls.push(wall);
     return instants(walls);
   }
@@ -233,14 +214,6 @@ function patrolTimes(schedule: Schedule, from: number, to: number): number[] | u
       .flatMap((one) => hours.flatMap((hour) => minutes.map((minute) => one * DAY_MS + (hour * 60 + minute) * 60_000)))
       .filter((wall) => wall >= start && kept(wall)),
   );
-}
-
-function zoneKnown(timezone: string): boolean {
-  try {
-    return Boolean(new Intl.DateTimeFormat('en', { timeZone: timezone }));
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -318,7 +291,8 @@ export function openCalendar(db: Database.Database): Calendar {
       return `a Calendar keeps at most ${MAX_CALENDAR_EVENTS} events; delete some first`;
     if (event.when.rule && repeating >= MAX_REPEATING_EVENTS)
       return `a Calendar keeps at most ${MAX_REPEATING_EVENTS} repeating events; delete some first`;
-    return neverFalls(event.when);
+    const first = firstEventDay(event.when);
+    return typeof first === 'string' ? first : undefined;
   };
   const values = (node: string, id: string, event: CalendarEventInput, now: number) => ({
     node,
@@ -346,15 +320,15 @@ export function openCalendar(db: Database.Database): Calendar {
     const { when } = event;
     if (!when.rule) return { refused: 'that event doesn’t repeat' };
     // A page left open can ask for a time that has since been changed.
-    const day = dayNumber(change.at.slice(0, 10))!;
-    const falls = startDays(when, day, day + 1).length > 0;
-    if (!falls || change.at.slice(10) !== ('date' in when ? '' : when.start.slice(10)))
+    const day = dayNumber(change.at.slice(0, 10));
+    const onClock = change.at.slice(10) === ('date' in when ? '' : when.start.slice(10));
+    if (day === undefined || !onClock || eventDays(when, day, day + 1).length === 0)
       return { refused: 'the event is no longer at that time' };
     const except = [...new Set([...(when.except ?? []), change.at])];
     if (except.length > 366) return { refused: 'too many of its times are skipped; end it and start a new one' };
     const left = { ...event, when: { ...when, except } as CalendarWhen };
     // Its last time gone, the series has nothing left to show.
-    if (neverFalls(left.when)) remove.run(node, id);
+    if (typeof firstEventDay(left.when) === 'string') remove.run(node, id);
     else update.run(values(node, id, left, now));
     if (!change.event) return { ok: true as const };
     const added = add(node, change.event, now);

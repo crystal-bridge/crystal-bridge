@@ -15,7 +15,7 @@ Nothing about a Patrol is copied, so its times are always the ones in its `patro
 past runs. When a Patrol sets out eight or more times in a day, its times to come and that day's ordinary runs are left
 out, and `frequent` names it; runs that didn't go well are always there. The hub works out crons, plain hourly and
 minutely rules, and rules made of the parts an event takes (below) with a few times a day. For any other rule it shows
-just the next run the Kingdom reports.
+just the next run the Kingdom reports, as it does for a rule whose `start` has seconds or is before 1900.
 
 `source` is an open name, so another one can be added without a new protocol version. A page that doesn't know a source
 shows the entry's title and time.

@@ -1,3 +1,5 @@
+import type { CalendarWhen } from '@crystal-bridge/protocol';
+import { zoneKnown } from './recurrence.js';
 /**
  * The days a repeat falls on, for the hub's Calendar (docs/CALENDAR.md): the everyday part of RFC 5545, daily at the
  * finest. The library behind `recurrenceOf` takes every rule there is, some slow enough to stall a hub for seconds, and
@@ -142,6 +144,8 @@ export function repeatDays(repeat: Repeat, start: number, from: number, to: numb
   const { freq, interval, count, weekdays, monthDays, months, positions } = repeat;
   const days: number[] = [];
   const end = Math.min(to - 1, repeat.until ?? Infinity);
+  // Bounds that aren't numbers end here too: no day is past them, so the walk would never end.
+  if (!(from <= end)) return days;
   const startDate = new Date(start * DAY_MS);
   const [startYear, startMonth, startDay] = [
     startDate.getUTCFullYear(),
@@ -152,7 +156,6 @@ export function repeatDays(repeat: Repeat, start: number, from: number, to: numb
   /** A period's first and last day. */
   const period = (index: number): [number, number] => {
     const step = index * interval;
-    if (freq === 'DAILY') return [start + step, start + step];
     if (freq === 'WEEKLY') return [weekFirst + step * 7, weekFirst + step * 7 + 6];
     if (freq === 'MONTHLY')
       return [firstOf(startYear, startMonth + step), firstOf(startYear, startMonth + step + 1) - 1];
@@ -176,18 +179,39 @@ export function repeatDays(repeat: Repeat, start: number, from: number, to: numb
     return date === startDay && (freq === 'MONTHLY' || Boolean(months) || at.month === startMonth);
   };
 
+  let counted = 0;
+  /** Takes the next day the repeat falls on, and says whether that's the last one wanted. */
+  const last = (day: number): boolean => {
+    if (day > end || counted++ === count) return true;
+    if (day >= from) days.push(day);
+    return days.length >= max;
+  };
+
+  // A day at a time, the most steps a repeat takes, so it keeps the month it's in and leaps those the rule leaves out.
+  if (freq === 'DAILY') {
+    let month: Stretch | undefined;
+    let day = count === undefined && from > start ? start + Math.ceil((from - start) / interval) * interval : start;
+    while (day <= end) {
+      if (!month || day > month.monthLast) month = stretches(day, day)[0]!;
+      const leap = months && !months.includes(month.month) ? month.monthLast + 1 - day : 1;
+      if (leap === 1 && fits(day, month) && last(day)) break;
+      day += Math.ceil(leap / interval) * interval;
+    }
+    return days;
+  }
+
   let index = 0;
   if (count === undefined && from > start) {
     // The longest a period can be, so this never lands past the one `from` is in.
-    const longest = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[freq] * interval;
+    const longest = { WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[freq] * interval;
     index = Math.max(0, Math.floor((from - start) / longest) - 1);
   }
-  for (let counted = 0; ; index++) {
-    const [first, last] = period(index);
+  for (; ; index++) {
+    const [first, final] = period(index);
     if (first > end) return days;
-    if (last < start || (count === undefined && last < from)) continue;
+    if (final < start || (count === undefined && final < from)) continue;
     let found: number[] = [];
-    for (const at of stretches(first, last)) {
+    for (const at of stretches(first, final)) {
       if (months && !months.includes(at.month)) continue;
       for (let day = at.from; day <= at.to; day++) if (fits(day, at)) found.push(day);
     }
@@ -196,16 +220,51 @@ export function repeatDays(repeat: Repeat, start: number, from: number, to: numb
       found = [...new Set(picked.filter((day) => day !== undefined))].sort((a, b) => a - b);
     }
     for (const day of found) {
-      if (day < start) continue;
-      if (day > end || counted++ === count) return days;
-      if (day >= from) days.push(day);
-      if (days.length >= max) return days;
+      if (day >= start && last(day)) return days;
     }
   }
 }
 
 /** The first day a repeat falls on that `skipped` doesn't have, or nothing if it never does. */
 export function firstDay(repeat: Repeat, start: number, skipped: ReadonlySet<number>): number | undefined {
-  const looked = start + FIRST_LOOK * Math.max(1, repeat.freq === 'DAILY' ? 1 : Math.min(repeat.interval, 20));
+  // On from the last one skipped, so that taking out many times doesn't use up the days looked at.
+  const last = Math.max(start, ...skipped);
+  const looked = last + FIRST_LOOK * Math.max(1, repeat.freq === 'DAILY' ? 1 : Math.min(repeat.interval, 20));
   return repeatDays(repeat, start, start, looked, skipped.size + 1).find((day) => !skipped.has(day));
+}
+
+/** An event's repeat with the day it starts, or why it can't be followed. */
+function seriesOf(when: CalendarWhen): { repeat: Repeat; start: number } | string {
+  const text = 'date' in when ? when.date : when.start;
+  const start = dayNumber(text.slice(0, 10));
+  if (start === undefined) return `${text} is no day`;
+  if ('timezone' in when && !zoneKnown(when.timezone))
+    return `${when.timezone} is no time zone the Calendar knows; use a full name such as America/Chicago`;
+  const repeat = repeatOf(when.rule ?? 'FREQ=DAILY;COUNT=1');
+  return typeof repeat === 'string' ? repeat : { repeat, start };
+}
+
+/** A day of an event as its `except` has it: every time of an event is at its one time of day. */
+const textIn = (when: CalendarWhen, day: number) => dayText(day) + ('date' in when ? '' : when.start.slice(10));
+
+/** The days an event starts on from `from` until `to`. */
+export function eventDays(when: CalendarWhen, from: number, to: number): number[] {
+  const series = seriesOf(when);
+  if (typeof series === 'string') return [];
+  const days = repeatDays(series.repeat, series.start, from, to);
+  if (days.length === 0 || !when.except) return days;
+  const skipped = new Set<string>(when.except);
+  return days.filter((day) => !skipped.has(textIn(when, day)));
+}
+
+/** The first day an event is on, or why it never is. */
+export function firstEventDay(when: CalendarWhen): number | string {
+  const series = seriesOf(when);
+  if (typeof series === 'string') return series;
+  const skipped = new Set<number>();
+  for (const one of when.except ?? []) {
+    const day = dayNumber(one.slice(0, 10));
+    if (day !== undefined && textIn(when, day) === one) skipped.add(day);
+  }
+  return firstDay(series.repeat, series.start, skipped) ?? 'that repeat never comes round, or not for decades';
 }

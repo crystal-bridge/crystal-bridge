@@ -24,7 +24,7 @@ const recent = [(text: string) => text >= '1900', { error: 'an event starts in 1
 const date = z.iso.date({ error: 'write a day like 2026-12-25' }).refine(...recent);
 const time = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, {
+  .refine((text) => /T([01]\d|2[0-3]):[0-5]\d$/.test(text) && z.iso.date().safeParse(text.slice(0, -6)).success, {
     error: 'write a date and time like 2026-12-25T09:00',
   })
   .refine(...recent);

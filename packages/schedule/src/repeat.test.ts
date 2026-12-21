@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recurrenceOf } from './recurrence.js';
-import { dayNumber, dayText, firstDay, repeatDays, repeatOf, type Repeat } from './repeat.js';
+import { dayNumber, dayText, firstDay, firstEventDay, repeatDays, repeatOf, type Repeat } from './repeat.js';
 
 const day = (text: string) => dayNumber(text)!;
 const parsed = (rule: string): Repeat => {
@@ -92,6 +92,13 @@ describe('repeatDays', () => {
     expect(compared).toBeGreaterThan(500);
   }, 60_000);
 
+  it('gives nothing for a stretch with no days, or bounds that aren’t numbers', () => {
+    const weekly = parsed('FREQ=WEEKLY');
+    expect(repeatDays(weekly, 0, 10, 10)).toEqual([]);
+    expect(repeatDays(weekly, 0, NaN, NaN)).toEqual([]);
+    expect(repeatDays(parsed('FREQ=DAILY'), 0, 0, NaN)).toEqual([]);
+  });
+
   it('stays quick for every rule it takes, from any start', () => {
     const list = (count: number) => Array.from({ length: count }, (_, index) => index + 1).join();
     const all = 'BYDAY=MO,TU,WE,TH,FR,SA,SU';
@@ -121,6 +128,24 @@ describe('firstDay', () => {
     expect(first('FREQ=DAILY;UNTIL=20260101')).toBeUndefined();
     expect(first('FREQ=DAILY;COUNT=2', ['2027-01-01', '2027-01-02'])).toBeUndefined();
     expect(dayText(first('FREQ=DAILY;COUNT=3', ['2027-01-01', '2027-01-02'])!)).toBe('2027-01-03');
+  });
+});
+
+describe('firstEventDay', () => {
+  const yearly = { date: '1980-02-29', days: 1, rule: 'FREQ=YEARLY' };
+
+  it('looks on from the last day skipped, however long after the start', () => {
+    const except = Array.from({ length: 11 }, (_, index) => `${1980 + index * 4}-02-29`);
+    expect(firstEventDay({ ...yearly, except })).toBe(day('2024-02-29'));
+    expect(firstEventDay({ ...yearly, rule: 'FREQ=YEARLY;COUNT=11', except })).toMatch(/never comes round/);
+  });
+
+  it('refuses a zone it can’t place a time in, which Intl alone would take', () => {
+    const at = { start: '2027-01-04T09:00', minutes: 30 };
+    for (const timezone of ['PST', 'IST', 'BST', 'Mars/Olympus'])
+      expect(firstEventDay({ ...at, timezone })).toMatch(/no time zone/);
+    for (const timezone of ['America/Los_Angeles', 'UTC', 'EST', '+05:30'])
+      expect(firstEventDay({ ...at, timezone })).toBe(day('2027-01-04'));
   });
 });
 

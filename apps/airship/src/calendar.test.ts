@@ -168,6 +168,36 @@ describe('patrolEntries', () => {
     expect(read([byRule('FREQ=MINUTELY;INTERVAL=5')], '2027-03-04', '2027-03-06').frequent).toHaveLength(1);
   });
 
+  it('names one that runs every minute or two, in any zone', () => {
+    for (const timezone of ['UTC', 'America/New_York', 'Asia/Tokyo', 'Pacific/Kiritimati'])
+      for (const rule of ['FREQ=MINUTELY', 'FREQ=MINUTELY;INTERVAL=2', 'FREQ=MINUTELY;INTERVAL=3']) {
+        const listed = byRule(rule);
+        listed.manifest!.schedule = { rule, start: '2026-01-01T00:00', timezone };
+        expect([timezone, rule, read([listed]).frequent]).toEqual([
+          timezone,
+          rule,
+          [{ patrol: 'ruled', title: 'ruled' }],
+        ]);
+      }
+  });
+
+  it('shows just the next run where a start has seconds, is before 1900 or is in a zone it can’t place', () => {
+    const next = { nextRunAt: at('2027-03-05T09:00Z') };
+    for (const [start, timezone] of [
+      ['2027-01-01T09:00:30', 'UTC'],
+      ['0100-01-01T09:00', 'UTC'],
+      ['2027-01-01T09:00', 'PST'],
+    ] as const) {
+      const listed = byRule('FREQ=DAILY', next);
+      listed.manifest!.schedule = { rule: 'FREQ=DAILY', start, timezone };
+      const ahead = read([listed]).entries.filter((entry) => !entry.run);
+      expect([start, timezone, ahead.map((entry) => entry.start)]).toEqual([start, timezone, [next.nextRunAt]]);
+    }
+    const once = byRule('');
+    once.manifest!.schedule = { once: '2027-03-05T09:00', timezone: 'PST' };
+    expect(() => read([once])).not.toThrow();
+  });
+
   it('shows just the next run of a rule it doesn’t work out, without spending the time', () => {
     const days = (count: number) => Array.from({ length: count }, (_, index) => index + 1).join();
     const next = { nextRunAt: at('2027-03-05T09:00Z') };
@@ -235,6 +265,30 @@ describe('openCalendar', () => {
     expect(calendar.calendarEvents('a', ...whole).entries.map((entry) => entry.title)).toEqual(['Focus', 'Moved']);
   });
 
+  it('refuses to take out a day that doesn’t exist, rather than look for it for ever', () => {
+    const calendar = open();
+    const made = calendar.addCalendarEvent(
+      'a',
+      input({ start: '2027-01-04T09:00', timezone: 'UTC', minutes: 60, rule: 'FREQ=WEEKLY' }),
+      1,
+    ) as CalendarEvent;
+    for (const at of ['2027-02-30T09:00', '2027-13-01T09:00', '2027-02-30'])
+      expect(calendar.changeCalendarOnce('a', made.id, { at }, 2)).toHaveProperty('refused');
+  });
+
+  it('keeps a series with times to come, however many are taken out', () => {
+    const calendar = open();
+    const made = calendar.addCalendarEvent(
+      'a',
+      input({ date: '1980-02-29', days: 1, rule: 'FREQ=YEARLY' }),
+      1,
+    ) as CalendarEvent;
+    for (let year = 1980; year <= 2024; year += 4)
+      expect(calendar.changeCalendarOnce('a', made.id, { at: `${year}-02-29` }, 2)).toEqual({ ok: true });
+    const { entries } = calendar.calendarEvents('a', at('2028-02-01T00:00Z'), at('2028-03-10T00:00Z'));
+    expect(entries.map((entry) => entry.at)).toEqual(['2028-02-29']);
+  });
+
   it('takes out a time that daylight saving skips', () => {
     const calendar = open();
     const when = { start: '2027-03-13T02:30', timezone: 'America/Chicago', minutes: 30, rule: 'FREQ=DAILY;COUNT=3' };
@@ -265,14 +319,21 @@ describe('openCalendar', () => {
 
   it('stays quick with a full set of the slowest repeats it takes', () => {
     const calendar = open();
-    const all = 'BYDAY=MO,TU,WE,TH,FR,SA,SU';
-    const slow = { start: '1970-01-01T09:00', timezone: 'America/Chicago', minutes: 60 };
-    for (const rule of [`FREQ=DAILY;${all}`, 'FREQ=DAILY;COUNT=1000;BYMONTH=2;BYMONTHDAY=29'])
-      for (let i = 0; i < MAX_REPEATING_EVENTS / 2; i++) calendar.addCalendarEvent('a', input({ ...slow, rule }), 1);
-    const began = performance.now();
+    const slow = { start: '1900-01-01T09:00', timezone: 'America/Chicago', minutes: 60 };
+    const rules = [
+      'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR,SA,SU',
+      'FREQ=DAILY;COUNT=1000;BYMONTH=2;BYMONTHDAY=29',
+      'FREQ=WEEKLY;COUNT=1000;BYMONTH=2',
+      'FREQ=MONTHLY;COUNT=1000;BYDAY=5MO',
+    ];
+    for (const rule of rules)
+      for (let i = 0; i < MAX_REPEATING_EVENTS / rules.length; i++)
+        expect(calendar.addCalendarEvent('a', input({ ...slow, rule }), 1)).not.toHaveProperty('refused');
+    // The processor's time and not the clock's, which a busy machine stretches. Measured at about 150 ms.
+    const began = process.cpuUsage();
     calendar.calendarEvents('a', at('2027-03-01T00:00Z'), at('2027-05-01T00:00Z'));
-    // Measured at 0.4 seconds.
-    expect(performance.now() - began).toBeLessThan(2000);
+    const { user, system } = process.cpuUsage(began);
+    expect((user + system) / 1000).toBeLessThan(2000);
   });
 
   it('leaves the series whole when what should take a time’s place is refused', () => {
