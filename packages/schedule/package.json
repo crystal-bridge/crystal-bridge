@@ -17,11 +17,11 @@
   },
   "dependencies": {
     "@crystal-bridge/protocol": "workspace:*",
-    "croner": "^11.0.1",
-    "rrule-temporal": "^2.3.0",
-    "temporal-polyfill": "^1.0.8"
+    "croner": "^11.2.0",
+    "rrule-temporal": "^2.3.2",
+    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
-    "@types/node": "^22.14.0"
+    "@types/node": "^22.20.8"
   }
 }
