@@ -86,6 +86,7 @@ export type Concept =
   | 'patrol'
   | 'patrols'
   | 'watchtower'
+  | 'calendar'
   | 'patrolLog'
   | 'nextRun'
   | 'errand'
@@ -175,6 +176,7 @@ export const CRYSTAL: Words = {
   patrol: { themed: 'Patrol', plain: 'a scheduled Quest or script' },
   patrols: { themed: 'Patrols', plain: 'scheduled Quests and scripts' },
   watchtower: { themed: 'Watchtower', plain: 'scheduled Quests and scripts, and their runs' },
+  calendar: { themed: 'Calendar', plain: 'your events, and when Patrols set out' },
   patrolLog: { themed: 'Patrol log', plain: 'what the Patrols posting here reported' },
   nextRun: { themed: 'Next watch', plain: 'next run' },
   errand: { themed: 'Errand', plain: 'a step a Quest left for you to take' },
@@ -265,6 +267,7 @@ export const CLASSIC: Words = {
   patrol: { themed: 'Scheduled task', plain: 'Scheduled task' },
   patrols: { themed: 'Scheduled tasks', plain: 'Scheduled tasks' },
   watchtower: { themed: 'Scheduled tasks', plain: 'Scheduled tasks' },
+  calendar: { themed: 'Calendar', plain: 'your events, and when scheduled tasks run' },
   patrolLog: { themed: 'Scheduled task runs', plain: 'Scheduled task runs' },
   nextRun: { themed: 'Next run', plain: 'Next run' },
   errand: { themed: 'Follow-up', plain: 'a step a Quest left for you to take' },

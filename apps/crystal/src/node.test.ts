@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
@@ -2356,6 +2356,30 @@ describe('startNode', () => {
       payload: { cwd: path, worktree: { root: '/repo', branch: `cb/${sessionId.slice(0, 8)}` } },
     });
     expect(created[0]!.opts.cwd).toBe(path);
+  });
+
+  it('reads a folder written from home as a shell would, for a session, its worktree and its inventory', async () => {
+    const worktrees = vi.fn(async (cwd: string) => ({ path: `${cwd}-tree`, root: cwd, branch: 'b' }));
+    const listInventory = vi.fn(async () => []);
+    createNode({ worktrees, listInventory });
+    const conn = await nextConnection(harness, 0);
+    await waitForFrame(conn, (f) => f.kind === 'hello');
+    for (const cwd of ['~/code/app', '~', '/w/~old']) {
+      const session = randomUUID();
+      conn.socket.send(JSON.stringify({ type: 'session.start', node: 'test', session, cwd, prompt: 'p' }));
+      await waitForFrame(conn, (f) => f.type === 'session.started' && f.session === session);
+    }
+    expect(created.map((one) => one.opts.cwd)).toEqual([join(homedir(), 'code/app'), join(homedir()), '/w/~old']);
+
+    const session = randomUUID();
+    conn.socket.send(
+      JSON.stringify({ type: 'session.start', node: 'test', session, cwd: '~/code/app', prompt: 'p', worktree: true }),
+    );
+    await waitForFrame(conn, (f) => f.type === 'session.started' && f.session === session);
+    expect(worktrees).toHaveBeenCalledWith(join(homedir(), 'code/app'), session);
+    conn.socket.send(JSON.stringify({ kind: 'list-inventory', requestId: randomUUID(), cwd: '~/code/app' }));
+    await waitForFrame(conn, (f) => f.kind === 'inventory-listed');
+    expect(listInventory).toHaveBeenCalledWith(join(homedir(), 'code/app'));
   });
 
   it('answers with a node-error, and starts nothing, when the worktree cannot be made', async () => {

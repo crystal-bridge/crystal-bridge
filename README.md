@@ -58,6 +58,7 @@ The default theme has its own words for things. Classic uses plain ones.
 | **Scout** | A scheduled job on a Kingdom that runs your script and collects what it finds |
 | **Board** | A Scout's page: what it found, with a button for each thing you can do about an item |
 | **Patrol** | A scheduled Quest or script on a Kingdom, which can report each run to a Board |
+| **Calendar** | A Kingdom's events, with the times its Patrols set out |
 | **Errand** | A step a Quest left for you to take after a turn, kept on the Castle until you tick it off |
 | **Deed** | A line a Quest wrote about what it achieved; the Castle's Deeds feed lists them with every turn's record, day by day |
 | **Recruit** | Adopt a session found outside the bridge |

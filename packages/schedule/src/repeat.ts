@@ -1,5 +1,6 @@
-import type { CalendarWhen } from '@crystal-bridge/protocol';
+import { type CalendarWhen, MAX_REPEAT_COUNT } from '@crystal-bridge/protocol';
 import { zoneKnown } from './recurrence.js';
+
 /**
  * The days a repeat falls on, for the hub's Calendar (docs/CALENDAR.md): the everyday part of RFC 5545, daily at the
  * finest. The library behind `recurrenceOf` takes every rule there is, some slow enough to stall a hub for seconds, and
@@ -9,8 +10,6 @@ import { zoneKnown } from './recurrence.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-/** The most times a repeat can count to. */
-export const MAX_REPEAT_COUNT = 1000;
 /** How far past its start a repeat's first day may be, in days looked at: about 40 years. */
 const FIRST_LOOK = 15_000;
 

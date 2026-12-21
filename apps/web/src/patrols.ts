@@ -7,7 +7,7 @@ import type {
   Schedule,
 } from '@crystal-bridge/protocol';
 import { useEffect, useState } from 'react';
-import { refusal, UNREACHABLE } from './api.js';
+import { send } from './api.js';
 import type { HubClient } from './hub.js';
 
 /** A Kingdom's Patrols (docs/PATROLS.md) as the Watchtower shows them, with each one's recent runs, newest first. */
@@ -195,22 +195,6 @@ export function runTime(at: number, zone: string): string {
     minute: '2-digit',
     timeZone: zone,
   }).format(at);
-}
-
-async function send(url: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown, signal?: AbortSignal) {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method,
-      ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-      ...(signal ? { signal } : {}),
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new Error(UNREACHABLE);
-  }
-  if (!response.ok) throw await refusal(response);
-  return response;
 }
 
 /** Asks the Kingdom to send a Patrol out now, outside its schedule. Its card updates when the run starts. */

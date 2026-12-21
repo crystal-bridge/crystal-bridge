@@ -62,6 +62,7 @@ import { classXp, kingdomLevels, LevelContext, levelFor, type QuestXp } from './
 import type { NodeUsageRow } from './components/NodeUsage.js';
 import { QuestStrip } from './components/QuestStrip.js';
 import { LibraryRoom } from './components/LibraryRoom.js';
+import { Calendar } from './components/Calendar.js';
 import { Watchtower } from './components/Watchtower.js';
 import type { SearchHit } from './components/SearchResults.js';
 import type { SessionSummary } from './components/SessionList.js';
@@ -243,8 +244,8 @@ export function App({ hub }: { hub: HubClient }) {
     document.documentElement.style.setProperty('--prompt-text', text);
   }, [appearance]);
   // The main view: the Airship (Home), or inside the active Kingdom its Castle, the New Quest form, or a Quest.
-  const [page, setPage] = useState<'airship' | 'castle' | 'new' | 'board' | 'library' | 'watchtower'>(() =>
-    startRoute && startRoute.page !== 'quest' ? startRoute.page : 'castle',
+  const [page, setPage] = useState<'airship' | 'castle' | 'new' | 'board' | 'library' | 'watchtower' | 'calendar'>(
+    () => (startRoute && startRoute.page !== 'quest' ? startRoute.page : 'castle'),
   );
   // Where the Library is open, when the page is a Library: a Tome or a folder, or its top.
   // Kept with its Kingdom: another Kingdom shown in its place (that one went away) opens at its Library's top.
@@ -1348,6 +1349,7 @@ export function App({ hub }: { hub: HubClient }) {
     else if (active && view === 'quest' && shown) route = { page: 'quest', node: active, session: shown };
     else if (active && view === 'new') route = { page: 'new', node: active };
     else if (active && view === 'watchtower') route = { page: 'watchtower', node: active };
+    else if (active && view === 'calendar') route = { page: 'calendar', node: active };
     else if (active && view === 'castle') route = { page: 'castle', node: active };
     else if (active && view === 'board' && boardScout) route = { page: 'board', node: active, scout: boardScout };
     else if (active && view === 'library')
@@ -1534,6 +1536,15 @@ export function App({ hub }: { hub: HubClient }) {
                   : undefined
               }
               watchtowerAlert={patrolsAlert(patrols)}
+              // Not offered on the phone; an open one keeps its tab on a turned tablet.
+              onCalendar={
+                wide || view === 'calendar'
+                  ? () => {
+                      setSelected(null);
+                      setPage('calendar');
+                    }
+                  : undefined
+              }
               onSelect={openQuest}
               onPutAway={putAwayQuest}
               onRename={(id, label) => void renameQuest(id, label)}
@@ -1793,6 +1804,30 @@ export function App({ hub }: { hub: HubClient }) {
                   />
                 </div>
               </div>
+            ) : view === 'calendar' ? (
+              <>
+                {/* Hidden rather than unmounted on a narrow screen, so a half-written event survives a turned tablet. */}
+                <div className="hidden h-full md:block">
+                  <Calendar
+                    key={kingdom.id}
+                    hub={hub}
+                    node={kingdom.id}
+                    projects={kingdomProjects}
+                    onStartQuest={(project) => {
+                      setNewCwd(project);
+                      setPage('new');
+                    }}
+                    canOpenQuest={(session) => kingdomSessions.some((quest) => quest.id === session)}
+                    onOpenQuest={openQuest}
+                    onOpenPatrol={(patrol, run) => {
+                      setPatrolFocus(run ? { node: kingdom.id, patrol, run } : null);
+                      setPage('watchtower');
+                    }}
+                  />
+                </div>
+                {/* An address opened on a phone, which has no tab for it: its Calendar needs its own design. */}
+                <p className="p-4 text-sm md:hidden">{`The ${w('calendar')} needs a wider screen for now.`}</p>
+              </>
             ) : view === 'new' ? (
               <NewSession
                 key={`${kingdom.id}:${newCwd ?? ''}`}

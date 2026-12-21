@@ -1,6 +1,7 @@
 import {
   type Appearance,
   type Attention,
+  type CalendarChangedFrame,
   type ClientMessage,
   Envelope,
   type FileReply,
@@ -81,6 +82,7 @@ export class HubClient {
   private readonly patrolListeners = new Set<(frame: PatrolsFrame) => void>();
   private readonly errandListeners = new Set<(frame: ErrandsFrame) => void>();
   private readonly deedListeners = new Set<(frame: DeedsFrame) => void>();
+  private readonly calendarListeners = new Set<(frame: CalendarChangedFrame) => void>();
   private readonly libraryListeners = new Set<(frame: LibraryChangedFrame) => void>();
   /** How many views watch each Kingdom's Library; the hub keeps one flag per socket, so only the first and last count. */
   private readonly libraryWatchers = new Map<string, number>();
@@ -147,6 +149,12 @@ export class HubClient {
   onDeeds(listener: (frame: DeedsFrame) => void): () => void {
     this.deedListeners.add(listener);
     return () => this.deedListeners.delete(listener);
+  }
+
+  /** A Kingdom's Calendar events changed, on any Kingdom. */
+  onCalendarChanged(listener: (frame: CalendarChangedFrame) => void): () => void {
+    this.calendarListeners.add(listener);
+    return () => this.calendarListeners.delete(listener);
   }
 
   /** Files in a Kingdom's Library changed, for a Kingdom this tab watches (`watchLibrary`). */
@@ -436,6 +444,10 @@ export class HubClient {
     }
     if (frame.data.kind === 'deeds') {
       for (const listener of this.deedListeners) listener(frame.data);
+      return;
+    }
+    if (frame.data.kind === 'calendar-changed') {
+      for (const listener of this.calendarListeners) listener(frame.data);
       return;
     }
     if (frame.data.kind === 'library-changed') {

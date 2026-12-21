@@ -7,6 +7,28 @@ export async function refusal(response: Response): Promise<Error> {
 /** What to say when a call never reached the hub, so there's no answer to read. */
 export const UNREACHABLE = "Couldn't reach the hub. Check the connection and try again.";
 
+/** Calls the hub; a refusal or no answer is an Error that says why. */
+export async function send(
+  url: string,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  body?: unknown,
+  signal?: AbortSignal,
+) {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      ...(signal ? { signal } : {}),
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error(UNREACHABLE);
+  }
+  if (!response.ok) throw await refusal(response);
+  return response;
+}
+
 let checking = false;
 
 /**

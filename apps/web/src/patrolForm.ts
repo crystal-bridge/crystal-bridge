@@ -207,7 +207,8 @@ const CRON_DAYS: Weekday[] = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const pad = (value: string) => value.padStart(2, '0');
 const plural = (count: number, one: string) => (count === 1 ? one : `${count} ${one}s`);
 
-function weekdayOf(date: string): Weekday {
+/** The day of the week a day is. */
+export function weekdayOf(date: string): Weekday {
   return CRON_DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
 }
 

@@ -13,6 +13,8 @@ export const MAX_EVENT_NOTES = 8000;
 /** The most events a Kingdom's Calendar keeps, and how many of those may repeat: each one costs the hub time to expand. */
 export const MAX_CALENDAR_EVENTS = 2000;
 export const MAX_REPEATING_EVENTS = 200;
+/** The most times a repeat counts to: it's followed from its start. */
+export const MAX_REPEAT_COUNT = 1000;
 /** How many events a Quest may add in one turn; Crystal refuses the rest, with the reason. */
 export const MAX_EVENTS_PER_TURN = 10;
 /** The longest stretch one read of the Calendar covers: a month's grid of six weeks, with room. */

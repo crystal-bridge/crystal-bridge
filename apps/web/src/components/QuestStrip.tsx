@@ -13,6 +13,7 @@ import { Icon } from '../theme/icons.js';
 import { hint, plainWord, w } from '../theme/words.js';
 import { HeroSprite } from './HeroSprite.js';
 import { KingdomIcon } from './KingdomIcon.js';
+import { CALENDAR_TONE } from '../theme/calendarTones.js';
 import type { SessionSummary } from './SessionList.js';
 import { STATUS_DOT } from './SessionList.js';
 import { Tip } from './Tip.js';
@@ -24,8 +25,8 @@ export interface QuestStripProps {
   look?: KingdomLook | undefined;
   /** The Quests that get a tab, in order (see `questTabs`). */
   quests: SessionSummary[];
-  /** What the main view shows: the Castle, the Library, the Watchtower, the New Quest form, or a Quest's id. */
-  current: 'castle' | 'library' | 'watchtower' | 'new' | string;
+  /** What the main view shows: the Castle, the Library, the Watchtower, the Calendar, the New Quest form, or a Quest's id. */
+  current: 'castle' | 'library' | 'watchtower' | 'calendar' | 'new' | string;
   /** Quests waiting on an approval or a question. */
   waiting: ReadonlySet<string>;
   onCastle: () => void;
@@ -35,6 +36,8 @@ export interface QuestStripProps {
   onWatchtower?: (() => void) | undefined;
   /** What its Patrols want a look at, for the tab's dot and tooltip. */
   watchtowerAlert?: PatrolsAlert | undefined;
+  /** Opens the Kingdom's Calendar; without it (a phone), no tab. */
+  onCalendar?: (() => void) | undefined;
   onSelect: (id: string) => void;
   /** Takes a Quest's tab away on this device; it comes back when the Quest has new activity. */
   onPutAway: (id: string) => void;
@@ -63,7 +66,7 @@ const OFF =
   'border-transparent text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100';
 
 /**
- * The Kingdom's tab strip: its pinned pages (Castle, Library, Watchtower and Boards), one tab per active Quest, and New Quest. Each Quest tab shows its party
+ * The Kingdom's tab strip: its pinned pages (Castle, Library, Watchtower, Calendar and Boards), one tab per active Quest, and New Quest. Each Quest tab shows its party
  * leader (docs/THEME.md) when the Heroes are loaded, or a status dot, and the project under its title.
  */
 export function QuestStrip({
@@ -76,6 +79,7 @@ export function QuestStrip({
   onLibrary,
   onWatchtower,
   watchtowerAlert,
+  onCalendar,
   onSelect,
   onPutAway,
   onNew,
@@ -132,6 +136,19 @@ export function QuestStrip({
         >
           <span aria-hidden="true" className={WATCHTOWER_TONE.text}>
             <Icon name="errandPatrol" size={18} />
+          </span>
+        </PageTab>
+      )}
+      {onCalendar && (
+        <PageTab
+          name={w('calendar')}
+          about={plainWord('calendar')}
+          selected={current === 'calendar'}
+          onOpen={onCalendar}
+          bar={CALENDAR_TONE.bar}
+        >
+          <span aria-hidden="true" className={CALENDAR_TONE.text}>
+            <Icon name="calendar" size={18} />
           </span>
         </PageTab>
       )}
