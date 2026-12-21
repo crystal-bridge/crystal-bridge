@@ -3,6 +3,7 @@ import { formatRoute, parseRoute, type Route } from './route.js';
 
 describe('route', () => {
   const routes: [Route, string][] = [
+    [{ page: 'calendar', node: 'local' }, '#/k/local/c'],
     [{ page: 'airship' }, '#/airship'],
     [{ page: 'castle', node: 'node-a' }, '#/k/node-a'],
     [{ page: 'new', node: 'node-a' }, '#/k/node-a/new'],

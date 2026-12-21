@@ -2,6 +2,7 @@
 import type { CalendarPage } from '@crystal-bridge/protocol';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writePref } from '../devicePrefs.js';
 import type { HubClient } from '../hub.js';
 import { Calendar } from './Calendar.js';
 
@@ -58,7 +59,8 @@ let refuse: string | undefined;
 const props = { onStartQuest: vi.fn(), onOpenQuest: vi.fn(), onOpenPatrol: vi.fn(), canOpenQuest: () => false };
 
 beforeEach(() => {
-  localStorage.clear();
+  writePref('crystal-bridge:calendar-view', '');
+  writePref('crystal-bridge:calendar-hidden', '');
   calls = [];
   refuse = undefined;
   vi.clearAllMocks();
@@ -104,6 +106,36 @@ describe('Calendar', () => {
     expect(within(cell('2026-12-23')).getByRole('button', { name: /^Trip/ })).toBeTruthy();
     expect(within(cell('2026-12-24')).getByRole('button', { name: /^Trip/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Queue check' })).toBeTruthy();
+  });
+
+  it('folds what a crowded day has no room for into a link to that day', async () => {
+    const extra = [1, 2, 3, 4].map((n) => ({
+      ...PAGE.entries[4]!,
+      key: `tide-${n}`,
+      title: `Tide ${n}`,
+      start: at('2026-12-22', `0${n}:00`),
+    }));
+    PAGE.entries.push(...extra);
+    try {
+      await open();
+      fireEvent.click(within(cell('2026-12-22')).getByRole('button', { name: /^3 more/ }));
+    } finally {
+      PAGE.entries.splice(-extra.length);
+    }
+    expect(screen.getByRole('button', { name: 'Day' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Tide 4/ })).toBeTruthy();
+  });
+
+  it('asks again for what the hub hadn’t worked out in time, until it has', async () => {
+    PAGE.partial = true;
+    try {
+      await open();
+    } finally {
+      delete PAGE.partial;
+    }
+    await waitFor(() => expect(reads()).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(reads()).toHaveLength(2);
   });
 
   it('hides a source, one it doesn’t know too, and remembers that and the view', async () => {
@@ -156,7 +188,7 @@ describe('Calendar', () => {
     fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '16:00' } });
     press('Save');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.at(-2)?.body ?? calls.at(-1)?.body).toMatchObject({
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
       at: '2026-12-21T15:00',
       event: { title: 'Focus: my-app', when: { start: '2026-12-21T16:00', minutes: 60 } },
     });
@@ -178,7 +210,7 @@ describe('Calendar', () => {
   it('starts a Quest in an event’s folder and opens a run in the Watchtower', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: /^Focus: my-app/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start here' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Quest here' }));
     expect(props.onStartQuest).toHaveBeenCalledWith('/code/my-app');
     fireEvent.click(within(cell('2026-12-21')).getByRole('button', { name: /^Backup check/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Open run' }));

@@ -696,7 +696,7 @@ function Details({
         </p>
       )}
       <div className="flex flex-wrap gap-1.5">
-        {event && entry.project && act('Start here', 'rocket', () => onStartQuest(entry.project!))}
+        {event && entry.project && act(`${w('newQuest')} here`, 'rocket', () => onStartQuest(entry.project!))}
         {openQuest && act(`Open ${w('quest')}`, 'openBook', openQuest)}
         {entry.patrol &&
           act(entry.run ? 'Open run' : `Open ${w('patrol')}`, 'errandPatrol', () =>

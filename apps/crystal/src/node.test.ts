@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
@@ -2356,6 +2356,18 @@ describe('startNode', () => {
       payload: { cwd: path, worktree: { root: '/repo', branch: `cb/${sessionId.slice(0, 8)}` } },
     });
     expect(created[0]!.opts.cwd).toBe(path);
+  });
+
+  it('starts a session in a folder written from home, as a shell would', async () => {
+    createNode();
+    const conn = await nextConnection(harness, 0);
+    await waitForFrame(conn, (f) => f.kind === 'hello');
+    for (const cwd of ['~/code/app', '~', '/w/~old']) {
+      const session = randomUUID();
+      conn.socket.send(JSON.stringify({ type: 'session.start', node: 'test', session, cwd, prompt: 'p' }));
+      await waitForFrame(conn, (f) => f.type === 'session.started' && f.session === session);
+    }
+    expect(created.map((one) => one.opts.cwd)).toEqual([join(homedir(), 'code/app'), join(homedir()), '/w/~old']);
   });
 
   it('answers with a node-error, and starts nothing, when the worktree cannot be made', async () => {

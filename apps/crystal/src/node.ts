@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import {
   HubAck,
   HubCliUpdate,
@@ -610,12 +612,14 @@ export function startNode(options: StartNodeOptions): CrystalNode {
 
     if (!runs(cmd.engine)) return { ok: false, reason: `this node does not run the ${cmd.engine} engine` };
 
-    let cwd = cmd.cwd;
+    // As a shell would: a folder typed in the app, or kept on a Calendar event, can be written from home.
+    const folder = /^~(?=[\\/]|$)/.test(cmd.cwd) ? join(homedir(), cmd.cwd.slice(1)) : cmd.cwd;
+    let cwd = folder;
     let worktree: { root: string; branch: string } | undefined;
     if (cmd.worktree) {
       if (!worktrees) return { ok: false, reason: 'this node cannot create worktrees' };
       try {
-        const made = await worktrees(cmd.cwd, cmd.session);
+        const made = await worktrees(folder, cmd.session);
         cwd = made.path;
         worktree = { root: made.root, branch: made.branch };
       } catch (error) {

@@ -40,6 +40,7 @@ function fakeHub(): HubClient {
     onCast: () => () => undefined,
     onBoards: () => () => undefined,
     onPatrols: () => () => undefined,
+    onCalendarChanged: () => () => undefined,
     onErrands: () => () => undefined,
     onDeeds: () => () => undefined,
     onReconnect: () => () => undefined,
@@ -2148,6 +2149,7 @@ describe('App Library (#290)', () => {
 
 describe('App Watchtower', () => {
   const RUN = '33333333-3333-4333-8333-333333333333';
+  const EVENT = '55555555-5555-4555-8555-555555555555';
   const schedule = { cron: '0 3 * * *', timezone: 'UTC' };
   const backup = { id: 'backup', manifest: { name: 'Backup check', schedule, script: { command: ['./check.sh'] } } };
   const scout = {
@@ -2182,6 +2184,33 @@ describe('App Watchtower', () => {
           '/api/nodes/node-b/patrols': patrols,
           '/api/nodes/node-b/patrols/backup': {
             runs: [{ id: RUN, startedAt: 1, trigger: 'schedule', outcome: 'failed' }],
+          },
+          '/api/nodes/node-b/calendar': {
+            entries: [
+              { key: 'run', source: 'patrols', title: 'Backup check', start: Date.now(), patrol: 'backup', run: RUN },
+              {
+                key: 'f',
+                source: 'events',
+                title: 'Focus',
+                start: Date.now(),
+                end: Date.now() + 1,
+                event: EVENT,
+                project: '/code/app',
+              },
+            ],
+            events: [
+              {
+                id: EVENT,
+                title: 'Focus',
+                project: '/code/app',
+                when: { date: '2026-12-21', days: 1 },
+                notes: '',
+                by: 'you',
+                created: 0,
+                updated: 0,
+              },
+            ],
+            frequent: [],
           },
           '/api/nodes/node-b/scouts': { scouts: [scout] },
           '/api/nodes/node-b/scouts/quests': board,
@@ -2220,6 +2249,31 @@ describe('App Watchtower', () => {
     expect(within(phone!).queryByRole('button', { name: /Run now|Pause|Delete/ })).toBeNull();
     fireEvent.click(within(wide!).getByRole('button', { name: /Run now/ }));
     await waitFor(() => expect(posted).toContain('/api/nodes/node-b/patrols/backup/run'));
+  });
+
+  it('gives a Kingdom a Calendar tab, whose Patrols open in the Watchtower and which survives a reload', async () => {
+    serve({ patrols: [backup], editable: false });
+    await renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Calendar' }));
+    expect(window.location.hash).toBe('#/k/node-b/c');
+    fireEvent.click(await screen.findByRole('button', { name: /^Backup check/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open run' }));
+    expect(window.location.hash).toBe('#/k/node-b/w');
+
+    cleanup();
+    window.history.replaceState(null, '', '/#/k/node-b/c');
+    await renderApp();
+    expect(await screen.findByRole('tab', { name: 'Calendar', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Backup check/ })).toBeTruthy();
+  });
+
+  it('starts New Quest in a Calendar event’s folder', async () => {
+    serve({ patrols: [], editable: false });
+    await renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Calendar' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Focus/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Quest here' }));
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Project' }).value).toBe('/code/app');
   });
 
   it('has no Watchtower tab on a Kingdom with no Patrols that takes none from the app', async () => {

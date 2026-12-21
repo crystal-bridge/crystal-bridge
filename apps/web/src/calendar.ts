@@ -209,6 +209,8 @@ const EMPTY: CalendarPage = { entries: [], events: [], frequent: [] };
 const calendarPath = (node: string) => `/api/nodes/${encodeURIComponent(node)}/calendar`;
 /** Frames come in bursts (a Patrol's list, then its run), and one read covers them. */
 const SETTLE_MS = 150;
+/** The wait before asking for the rest of a stretch the hub hadn't worked out in time. */
+const REST_MS = 300;
 
 /**
  * A Kingdom's Calendar over some days, read again when its events or Patrols change and when the socket comes back.
@@ -238,6 +240,12 @@ export function useCalendar(
       });
     return () => abort.abort();
   }, [node, from, to, round]);
+
+  useEffect(() => {
+    if (!state.page.partial) return;
+    const timer = setTimeout(reload, REST_MS);
+    return () => clearTimeout(timer);
+  }, [state.page, reload]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;

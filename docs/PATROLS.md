@@ -15,6 +15,7 @@ Scouts and Patrols divide the work: Scouts look, Patrols act. A Scout collects a
 | **Patrol** | a schedule and either a Quest (prompt, folder, mode) or a script (command, timeout) | a folder on the Kingdom              |
 | **Run**    | one time a Patrol set out, or was due and skipped, with its outcome               | the hub, a short history per Patrol  |
 | **Watchtower** | the pinned tab that lists a Kingdom's Patrols, their next runs and history | the web app                          |
+| **Calendar** | their runs and next times by day, beside your events ([The Calendar](CALENDAR.md)) | the web app |
 
 A Patrol runs as its Kingdom's identity: its Claude plan, its `gh` login, its files. Nothing from one Kingdom reaches
 another.

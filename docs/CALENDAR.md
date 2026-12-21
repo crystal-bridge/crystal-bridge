@@ -1,8 +1,23 @@
 # The Calendar
 
 Each Kingdom has a Calendar: events you or a Quest put there, with the Kingdom's Patrols beside them. The hub keeps it,
-so it answers while the Kingdom is offline. This page covers what the hub stores and its API. The app's page for it and the
-tool a Quest adds events with are still to come.
+so it answers while the Kingdom is offline. Quests can't add to it yet:
+the tool for that is still to come.
+
+## The Calendar tab
+
+On a computer or tablet, the calendar icon beside the Watchtower's opens it, in Month, Week or Day.
+
+- **Add an event** with New event, or by clicking an empty day (for an all-day event) or a time (for an hour from
+  there).
+- **Click an event** for its notes and what you can do with it. On one that repeats, you can change or skip just that
+  time, or change or delete them all. In the form, a time you skipped can be put back.
+- **New Quest here** opens New Quest in the event's project folder.
+- **Click a Patrol's run** to see how it ended and open it in the Watchtower.
+- **Events** and **Patrols** in the toolbar hide or show each kind. This device remembers that and the view.
+
+Times show in your browser's time zone, and weeks start on the day your browser's language says. The phone has no
+Calendar tab yet.
 
 ## What's on it
 

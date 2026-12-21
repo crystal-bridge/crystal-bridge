@@ -4,6 +4,7 @@ import {
   type CalendarEventInput,
   MAX_EVENT_NOTES,
   MAX_QUEST_TITLE,
+  MAX_REPEAT_COUNT,
   type Project,
 } from '@crystal-bridge/protocol';
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from 'react';
@@ -264,7 +265,7 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
                   {draft.end === 'after' && (
                     <NumberField
                       label="Times"
-                      max={9999}
+                      max={MAX_REPEAT_COUNT}
                       className={`${small} w-20`}
                       value={draft.count}
                       onChange={(count) => set({ count })}
