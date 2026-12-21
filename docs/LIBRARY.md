@@ -81,7 +81,9 @@ the app, since saving would drop the rest. An image over 5 MB isn't sent.
 **Search.** A quick-open box finds Tomes by name. Searching the text of every Tome is left for later.
 
 **Scrolls and Tomes.** A Quest's file opens as a Scroll in the read-only viewer, as today. When that file lies in the
-Library, the Scroll offers **Open in the Library**, so the two never look like different files.
+Library, the Scroll offers **Open in the Library**, so the two never look like different files. A path in a reply
+that names a Tome opens the Library: straight away when it's written in full or from `~`, and when it's relative, if the
+Quest's own folder has no such file.
 
 ## Walk the aisles: in the app
 

@@ -5,6 +5,7 @@ import type { HubClient } from './hub.js';
 import {
   backlinks,
   LIBRARY_TONE,
+  libraryPathIn,
   libraryPathOf,
   latestTomes,
   quickOpen,
@@ -186,6 +187,17 @@ describe('the Library data', () => {
     expect(libraryPathOf('/home/me/vault', '/home/me/vault', 'img/A.PNG')).toBe('img/A.PNG');
     expect(libraryPathOf('C:\\Users\\you\\vault', 'C:\\Users\\you', 'vault/ops/a.md')).toBe('ops/a.md');
     expect(libraryPathOf('/home/me/vault', '/home/me/vault', '/etc/a.md')).toBeUndefined();
+  });
+
+  it('libraryPathIn places a path from a reply: sure when written in full, a guess when relative', () => {
+    const dir = '/home/me/.crystal-bridge/library';
+    expect(libraryPathIn(dir, `${dir}/ops/a.html`)).toEqual({ path: 'ops/a.html', sure: true });
+    expect(libraryPathIn(dir, '~/.crystal-bridge/library/ops/a.md')).toEqual({ path: 'ops/a.md', sure: true });
+    expect(libraryPathIn(dir, 'ops/a.html')).toEqual({ path: 'ops/a.html', sure: false });
+    for (const path of ['/etc/a.md', '~/a.md', `${dir}-old/a.md`, `${dir}/../a.md`, '../a.md', 'src/a.ts'])
+      expect(libraryPathIn(dir, path)).toBeUndefined();
+    expect(libraryPathIn('/srv/library', '~/library/a.md')).toBeUndefined();
+    expect(libraryPathIn('C:\\Users\\you\\vault', '~\\vault\\a.md')).toEqual({ path: 'a.md', sure: true });
   });
 
   it('latestTomes takes the Tomes changed last, newest first, files only', () => {

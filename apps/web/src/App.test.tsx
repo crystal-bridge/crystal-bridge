@@ -2095,6 +2095,55 @@ describe('App Library (#290)', () => {
     expect(window.location.hash).toBe('#/k/node-a/l/notes/Ops.md');
     expect(await screen.findByRole('tab', { name: /Library/, selected: true })).toBeTruthy();
   });
+
+  describe('a file named in a reply', () => {
+    const named = async (path: string, answer: object) => {
+      serve(true);
+      window.history.replaceState(null, '', `/#/k/node-a/q/${QUEST}`);
+      const events = [
+        {
+          node: 'node-a',
+          session: QUEST,
+          seq: 0,
+          ts: 0,
+          type: 'claude.event',
+          payload: {
+            engine: 'claude',
+            raw: { type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: `See \`${path}\`.` }] } },
+          },
+        },
+      ];
+      const readFile = vi.fn(async () => answer);
+      const hub = { ...fakeHub(), events: (one: string) => (one === QUEST ? events : NO_EVENTS), readFile };
+      render(<App hub={hub as unknown as HubClient} />);
+      fireEvent.click(await screen.findByRole('button', { name: path }));
+      return readFile;
+    };
+
+    it('opens the Library at once for a path written in full under it', async () => {
+      const readFile = await named('/m/library/notes/Ops.md', { ok: false });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Ops runbook' })).toBeTruthy();
+      expect(window.location.hash).toBe('#/k/node-a/l/notes/Ops.md');
+      expect(readFile).not.toHaveBeenCalled();
+    });
+
+    it('opens a Tome for a relative path the Quest’s folder doesn’t have', async () => {
+      await named('notes/Ops.md', { ok: false, reason: 'no such file' });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Ops runbook' })).toBeTruthy();
+      expect(window.location.hash).toBe('#/k/node-a/l/notes/Ops.md');
+    });
+
+    it('keeps to the Quest’s own file when there is one', async () => {
+      await named('notes/Ops.md', { ok: true, path: 'notes/Ops.md', content: '# Mine', size: 6 });
+      expect(await screen.findByRole('heading', { name: 'Mine' })).toBeTruthy();
+      expect(window.location.hash).toBe(`#/k/node-a/q/${QUEST}`);
+    });
+
+    it('says why when neither has it', async () => {
+      await named('src/gone.ts', { ok: false, reason: 'no such file' });
+      expect(await screen.findByText(/Can't open this file: no such file/)).toBeTruthy();
+    });
+  });
 });
 
 describe('App Watchtower', () => {
