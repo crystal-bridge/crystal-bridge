@@ -59,6 +59,8 @@ export function ProjectPicker({ projects, value, onChange }: ProjectPickerProps)
             e.preventDefault();
             pick(matches[highlight]!);
           } else if (e.key === 'Escape') {
+            // Closing the list is all it does: a dialog around this one would close too, and lose what's typed.
+            if (shown.length > 0) e.stopPropagation();
             setOpen(false);
           }
         }}

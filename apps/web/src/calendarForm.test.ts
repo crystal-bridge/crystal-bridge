@@ -1,6 +1,14 @@
 import { CalendarEventInput, type CalendarEvent, type CalendarWhen } from '@crystal-bridge/protocol';
 import { describe, expect, it } from 'vitest';
-import { draftProblem, eventDraftOf, eventOf, moveStart, newEventDraft, repeatText } from './calendarForm.js';
+import {
+  draftProblem,
+  eventDraftOf,
+  eventOf,
+  moveStart,
+  newEventDraft,
+  repeatText,
+  setAllDay,
+} from './calendarForm.js';
 
 const event = (when: CalendarWhen, more: Partial<CalendarEvent> = {}): CalendarEvent => ({
   id: '11111111-1111-4111-8111-111111111111',
@@ -63,10 +71,37 @@ describe('the event draft', () => {
     expect(moveStart(trip, '2026-12-30', '09:00').endDate).toBe('2027-01-01');
   });
 
+  it('stays on its own days when made all day, and gets an hour when given times', () => {
+    const late = newEventDraft('2026-12-21', '23:00', timezone);
+    expect(late).toMatchObject({ endDate: '2026-12-22', endTime: '00:00' });
+    expect(eventOf({ ...setAllDay(late, true), title: 'x' }).when).toEqual({ date: '2026-12-21', days: 1 });
+    const back = setAllDay({ ...late, allDay: true, endDate: '2026-12-21' }, false);
+    expect(draftProblem({ ...back, title: 'x' })).toBeUndefined();
+  });
+
+  it('moves the days taken out of a weekly event with its weekday', () => {
+    const weekly = event({
+      start: '2027-01-04T09:00',
+      timezone,
+      minutes: 60,
+      rule: 'FREQ=WEEKLY',
+      except: ['2027-01-11T09:00'],
+    });
+    const except = (date: string) =>
+      eventOf(moveStart(eventDraftOf(weekly, undefined, 'UTC'), date, '09:00')).when.except;
+    expect(except('2027-01-05')).toEqual(['2027-01-12T09:00']);
+    expect(except('2027-01-03')).toEqual(['2027-01-10T09:00']);
+    expect(except('2027-01-18')).toEqual(['2027-01-11T09:00']);
+  });
+
   it('says why a draft can’t be saved', () => {
     const draft = newEventDraft('2026-12-21', '09:00', timezone);
     expect(draftProblem(draft)).toMatch(/title/);
     expect(draftProblem({ ...draft, title: 'x', endTime: '08:00' })).toMatch(/ends before/);
+    expect(draftProblem({ ...draft, title: 'x', endTime: '09:00' })).toMatch(/ends before/);
+    expect(draftProblem({ ...draft, title: 'x', allDay: true, endDate: '2026-12-20' })).toMatch(/ends before/);
+    expect(draftProblem({ ...draft, title: 'x', endDate: '2027-01-10' })).toMatch(/14 days/);
+    expect(draftProblem({ ...draft, title: 'x', allDay: true, endDate: '2027-01-10' })).toBeUndefined();
     expect(draftProblem({ ...draft, title: 'x' })).toBeUndefined();
   });
 });

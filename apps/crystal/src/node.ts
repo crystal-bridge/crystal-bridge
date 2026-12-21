@@ -354,6 +354,9 @@ export function surviveRejections(target: Pick<NodeJS.EventEmitter, 'on'>): void
   target.on('unhandledRejection', (reason) => console.error('[crystal] unhandled rejection', reason));
 }
 
+/** A folder as a shell reads it: one typed in the app, or kept on a Calendar event, can be written from home. */
+const fromHome = (folder: string): string => (/^~(?=[\\/]|$)/.test(folder) ? join(homedir(), folder.slice(1)) : folder);
+
 export function startNode(options: StartNodeOptions): CrystalNode {
   const {
     hubUrl,
@@ -612,8 +615,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
 
     if (!runs(cmd.engine)) return { ok: false, reason: `this node does not run the ${cmd.engine} engine` };
 
-    // As a shell would: a folder typed in the app, or kept on a Calendar event, can be written from home.
-    const folder = /^~(?=[\\/]|$)/.test(cmd.cwd) ? join(homedir(), cmd.cwd.slice(1)) : cmd.cwd;
+    const folder = fromHome(cmd.cwd);
     let cwd = folder;
     let worktree: { root: string; branch: string } | undefined;
     if (cmd.worktree) {
@@ -901,7 +903,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
   async function handleListInventory({ requestId, cwd }: HubListInventory): Promise<void> {
     let events: NodeInventoryListed['events'];
     try {
-      events = await options.listInventory?.(cwd);
+      events = await options.listInventory?.(cwd && fromHome(cwd));
     } catch {
       events = undefined;
     }

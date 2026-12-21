@@ -120,6 +120,9 @@ function ruleOf(draft: EventDraft): string | undefined {
   return parts.join(';');
 }
 
+/** The longest an event with times lasts; the hub refuses more. */
+const MAX_TIMED_DAYS = 14;
+
 /** What stops a draft being saved, for the form to say. */
 export function draftProblem(draft: EventDraft): string | undefined {
   if (!draft.title.trim()) return 'Give it a title.';
@@ -127,6 +130,11 @@ export function draftProblem(draft: EventDraft): string | undefined {
     draft.allDay ? draft.endDate < draft.date : minutesBetween(draft.date, draft.time, draft.endDate, draft.endTime) < 1
   )
     return 'It ends before it starts.';
+  if (
+    !draft.allDay &&
+    minutesBetween(draft.date, draft.time, draft.endDate, draft.endTime) > MAX_TIMED_DAYS * DAY_MINUTES
+  )
+    return `With times it can last ${MAX_TIMED_DAYS} days at most. Make it all day, or shorter.`;
   return undefined;
 }
 
@@ -153,8 +161,22 @@ export function eventOf(draft: EventDraft): CalendarEventInput {
   };
 }
 
+/** Makes an event all day or gives it times, keeping the days it's on. */
+export function setAllDay(draft: EventDraft, allDay: boolean): EventDraft {
+  // One that ends at midnight isn't on the day that starts then.
+  if (allDay && draft.endTime === '00:00' && draft.endDate > draft.date)
+    return { ...draft, allDay, endDate: addDays(draft.endDate, -1) };
+  if (!allDay && draft.endDate === draft.date && draft.endTime <= draft.time)
+    return { ...draft, allDay, ...endOf(draft.date, draft.time, 60) };
+  return { ...draft, allDay };
+}
+
 /** Moves the start, and the end with it, so an event keeps its length. */
-export function moveStart(draft: EventDraft, date: string, time: string): EventDraft {
+export function moveStart(before: EventDraft, date: string, time: string): EventDraft {
+  const moved = daysBetween(before.date, date);
+  // A weekly one on its start's own weekday moves to another, and the days taken out go with it, or they'd come back.
+  const shift = before.repeat === 'WEEKLY' && before.days.length === 0 ? moved - 7 * Math.round(moved / 7) : 0;
+  const draft = shift ? { ...before, skipped: before.skipped.map((day) => addDays(day, shift)) } : before;
   if (draft.allDay)
     return { ...draft, date, time, endDate: addDays(date, Math.max(0, daysBetween(draft.date, draft.endDate))) };
   const minutes = Math.max(1, minutesBetween(draft.date, draft.time, draft.endDate, draft.endTime));

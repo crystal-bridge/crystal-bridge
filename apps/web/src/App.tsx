@@ -1536,7 +1536,7 @@ export function App({ hub }: { hub: HubClient }) {
                   : undefined
               }
               watchtowerAlert={patrolsAlert(patrols)}
-              // Not offered on the phone, whose Calendar needs its own design; an open one stays on a turned tablet.
+              // Not offered on the phone; an open one keeps its tab on a turned tablet.
               onCalendar={
                 wide || view === 'calendar'
                   ? () => {
@@ -1805,22 +1805,29 @@ export function App({ hub }: { hub: HubClient }) {
                 </div>
               </div>
             ) : view === 'calendar' ? (
-              <Calendar
-                key={kingdom.id}
-                hub={hub}
-                node={kingdom.id}
-                projects={kingdomProjects}
-                onStartQuest={(project) => {
-                  setNewCwd(project);
-                  setPage('new');
-                }}
-                canOpenQuest={(session) => kingdomSessions.some((quest) => quest.id === session)}
-                onOpenQuest={openQuest}
-                onOpenPatrol={(patrol, run) => {
-                  setPatrolFocus(run ? { node: kingdom.id, patrol, run } : null);
-                  setPage('watchtower');
-                }}
-              />
+              <>
+                {/* Hidden rather than unmounted on a narrow screen, so a half-written event survives a turned tablet. */}
+                <div className="hidden h-full md:block">
+                  <Calendar
+                    key={kingdom.id}
+                    hub={hub}
+                    node={kingdom.id}
+                    projects={kingdomProjects}
+                    onStartQuest={(project) => {
+                      setNewCwd(project);
+                      setPage('new');
+                    }}
+                    canOpenQuest={(session) => kingdomSessions.some((quest) => quest.id === session)}
+                    onOpenQuest={openQuest}
+                    onOpenPatrol={(patrol, run) => {
+                      setPatrolFocus(run ? { node: kingdom.id, patrol, run } : null);
+                      setPage('watchtower');
+                    }}
+                  />
+                </div>
+                {/* An address opened on a phone, which has no tab for it: its Calendar needs its own design. */}
+                <p className="p-4 text-sm md:hidden">{`The ${w('calendar')} needs a wider screen for now.`}</p>
+              </>
             ) : view === 'new' ? (
               <NewSession
                 key={`${kingdom.id}:${newCwd ?? ''}`}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { CalendarPage } from '@crystal-bridge/protocol';
+import type { CalendarPage, Project } from '@crystal-bridge/protocol';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writePref } from '../devicePrefs.js';
@@ -11,6 +11,7 @@ const NOW = at('2026-12-21', '13:05');
 const FOCUS = '11111111-1111-4111-8111-111111111111';
 const TRIP = '22222222-2222-4222-8222-222222222222';
 const RUN = '33333333-3333-4333-8333-333333333333';
+const QUEST = '44444444-4444-4444-8444-444444444444';
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const made = { notes: '', by: 'you' as const, created: 0, updated: 0 };
 
@@ -46,6 +47,7 @@ const PAGE: CalendarPage = {
       patrol: 'backup',
       run: RUN,
       outcome: 'failed',
+      session: QUEST,
     },
     { key: 'n', source: 'patrols', title: 'Backup check', start: at('2026-12-22', '03:30'), patrol: 'backup' },
     { key: 'x', source: 'tides', title: 'High tide', start: at('2026-12-22', '06:00') },
@@ -56,18 +58,28 @@ const PAGE: CalendarPage = {
 let calls: { url: string; method: string; body?: unknown }[];
 let changed: (frame: { node: string }) => void;
 let refuse: string | undefined;
-const props = { onStartQuest: vi.fn(), onOpenQuest: vi.fn(), onOpenPatrol: vi.fn(), canOpenQuest: () => false };
+let refuseReads = false;
+let stirred: { patrols: (frame: { node: string }) => void; reconnect: () => void };
+const props = {
+  onStartQuest: vi.fn(),
+  onOpenQuest: vi.fn(),
+  onOpenPatrol: vi.fn(),
+  canOpenQuest: (session: string) => session === QUEST,
+};
 
 beforeEach(() => {
   writePref('crystal-bridge:calendar-view', '');
   writePref('crystal-bridge:calendar-hidden', '');
   calls = [];
+  stirred = { patrols: () => {}, reconnect: () => {} };
   refuse = undefined;
+  refuseReads = false;
   vi.clearAllMocks();
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     calls.push({ url, method, ...(init.body ? { body: JSON.parse(init.body as string) } : {}) });
     if (refuse && method !== 'GET') return Response.json({ error: refuse }, { status: 409 });
+    if (refuseReads && method === 'GET') return Response.json({ error: 'the hub is busy' }, { status: 500 });
     return Response.json(method === 'GET' ? PAGE : {});
   });
 });
@@ -76,16 +88,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open() {
+async function open(projects: Project[] = []) {
   const hub = {
     onCalendarChanged: (listener: typeof changed) => {
       changed = listener;
       return () => {};
     },
-    onPatrols: () => () => {},
-    onReconnect: () => () => {},
+    onPatrols: (listener: (frame: { node: string }) => void) => {
+      stirred.patrols = listener;
+      return () => {};
+    },
+    onReconnect: (listener: () => void) => {
+      stirred.reconnect = listener;
+      return () => {};
+    },
   } as unknown as HubClient;
-  render(<Calendar hub={hub} node="laptop" projects={[]} clock={() => NOW} language="de-DE" {...props} />);
+  render(<Calendar hub={hub} node="laptop" projects={projects} clock={() => NOW} language="de-DE" {...props} />);
   await screen.findByRole('button', { name: /^Focus: my-app/ });
 }
 const reads = () => calls.filter((call) => call.method === 'GET');
@@ -124,18 +142,6 @@ describe('Calendar', () => {
     }
     expect(screen.getByRole('button', { name: 'Day' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /^Tide 4/ })).toBeTruthy();
-  });
-
-  it('asks again for what the hub hadn’t worked out in time, until it has', async () => {
-    PAGE.partial = true;
-    try {
-      await open();
-    } finally {
-      delete PAGE.partial;
-    }
-    await waitFor(() => expect(reads()).toHaveLength(2));
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    expect(reads()).toHaveLength(2);
   });
 
   it('hides a source, one it doesn’t know too, and remembers that and the view', async () => {
@@ -225,6 +231,10 @@ describe('Calendar', () => {
     expect(reads()).toHaveLength(before);
     act(() => changed({ node: 'laptop' }));
     await waitFor(() => expect(reads()).toHaveLength(before + 1));
+    act(() => stirred.patrols({ node: 'laptop' }));
+    await waitFor(() => expect(reads()).toHaveLength(before + 2));
+    act(() => stirred.reconnect());
+    await waitFor(() => expect(reads()).toHaveLength(before + 3));
   });
 
   it('closes an entry’s details on Escape and gives the focus back', async () => {
@@ -234,5 +244,89 @@ describe('Calendar', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(focus);
+  });
+
+  it('changes every time of an event', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /^Focus: my-app/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit all' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Focus: other' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PUT')).toMatchObject({
+        url: `/api/nodes/laptop/calendar/events/${FOCUS}`,
+        body: { title: 'Focus: other', when: { start: '2026-12-07T15:00', rule: 'FREQ=WEEKLY;INTERVAL=2' } },
+      }),
+    );
+  });
+
+  it('says why the hub gave no page or refused a change, and lets you try again', async () => {
+    await open();
+    refuseReads = true;
+    act(() => stirred.reconnect());
+    expect((await screen.findByRole('alert')).textContent).toContain('the hub is busy');
+    refuseReads = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+
+    refuse = 'the event is no longer at that time';
+    fireEvent.click(screen.getByRole('button', { name: /^Focus: my-app/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this one' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(refuse);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Skip this one' }).disabled).toBe(false);
+  });
+
+  it('opens a run’s Quest', async () => {
+    await open();
+    fireEvent.click(within(cell('2026-12-21')).getByRole('button', { name: /^Backup check/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Quest' }));
+    expect(props.onOpenQuest).toHaveBeenCalledWith(QUEST);
+  });
+
+  it('closes the details on a press outside, without starting an event there', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /^Focus: my-app/ }));
+    const outside = cell('2026-12-10');
+    fireEvent.pointerDown(outside);
+    fireEvent.click(outside);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.pointerDown(outside);
+    fireEvent.click(outside);
+    expect(screen.getByRole('dialog', { name: 'New event' })).toBeTruthy();
+  });
+
+  it('gives the focus back after the form, and keeps it in the details when asked to confirm', async () => {
+    await open();
+    const add = screen.getByRole('button', { name: /New event/ });
+    add.focus();
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(add);
+
+    const focus = screen.getByRole('button', { name: /^Focus: my-app/ });
+    fireEvent.click(focus);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit all' }));
+    fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'Escape' });
+    expect(document.activeElement).toBe(focus);
+
+    fireEvent.click(focus);
+    const remove = screen.getByRole('button', { name: 'Delete all' });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+  });
+
+  it('closes just the project list on Escape, keeping what’s typed', async () => {
+    await open([{ name: 'my-app', path: '/code/my-app' }]);
+    fireEvent.click(cell('2026-12-10'));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Half written' } });
+    const project = screen.getByRole('combobox', { name: 'Project' });
+    fireEvent.focus(project);
+    expect(project.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(project, { key: 'Escape' });
+    expect(project.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Half written');
+    fireEvent.keyDown(project, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

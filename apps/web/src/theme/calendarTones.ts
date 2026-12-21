@@ -2,10 +2,16 @@ import type { CalendarColour } from '@crystal-bridge/protocol';
 import type { IconName } from './icons.js';
 
 /**
- * Colours on the Calendar (docs/THEME.md): the tab's, each event colour's, and how each source of entries is drawn.
+ * Colours on the Calendar (docs/THEME.md): the page's, each event colour's, and how each source of entries is drawn.
  * Data, so a fork changes the palette here. Each class is written out whole, so the stylesheet build keeps it.
  */
-export const CALENDAR_TONE = { bar: 'bg-teal-500', text: 'text-teal-700 dark:text-teal-300' } as const;
+export const CALENDAR_TONE = {
+  bar: 'bg-teal-500',
+  text: 'text-teal-700 dark:text-teal-300',
+  /** Today's number, and the page's main buttons. */
+  today: 'bg-teal-700 text-white',
+  action: 'bg-teal-700 text-white hover:bg-teal-800',
+} as const;
 
 /** An event at a time (`soft`, with a coloured edge), one for whole days (`solid`), and its colour's name in the form. */
 export const EVENT_TONES: Record<CalendarColour, { soft: string; solid: string; swatch: string }> = {

@@ -466,6 +466,16 @@ describe('HubClient Library watches', () => {
     hub.close();
   });
 
+  it('tells listeners when a Kingdom’s Calendar changed', () => {
+    const hub = new HubClient('ws://hub/client');
+    FakeSocket.last.open();
+    const heard = vi.fn();
+    hub.onCalendarChanged(heard);
+    FakeSocket.last.deliver({ kind: 'calendar-changed', node: 'node-a' });
+    expect(heard).toHaveBeenCalledWith({ kind: 'calendar-changed', node: 'node-a' });
+    hub.close();
+  });
+
   it('tells listeners about library-changed frames', () => {
     const hub = new HubClient('ws://hub/client');
     FakeSocket.last.open();

@@ -146,17 +146,25 @@ export interface Block {
   /** Minutes since midnight on the clock, which an entry across a clock change is drawn by. */
   from: number;
   to: number;
-  /** Which of `columns` side by side it takes, among those that overlap it. */
-  column: number;
-  columns: number;
+  /** It started on an earlier day. */
+  continued: boolean;
+  /** Where it goes across the day's column, and how wide it is, as fractions of it. */
+  left: number;
+  width: number;
 }
+
+/** The events' share of the column where something else, such as a Patrol's run, is on at the same time. */
+const EVENTS_SHARE = 0.72;
 
 const clockMinutes = (time: number) => {
   const date = new Date(time);
   return date.getHours() * 60 + date.getMinutes();
 };
 
-/** The timed entries on one day, those that overlap side by side. One past midnight is on both days. */
+/**
+ * The timed entries on one day, those that overlap side by side. One past midnight is on both days. Your events share
+ * most of the width and the rest goes beside them, so a Patrol setting out doesn't squeeze what you're there to read.
+ */
 export function blocksOn(entries: readonly CalendarEntry[], day: string): Block[] {
   const blocks: Block[] = entries.flatMap((entry) => {
     if (entry.start === undefined || barDays(entry)) return [];
@@ -166,29 +174,38 @@ export function blocksOn(entries: readonly CalendarEntry[], day: string): Block[
     if (day < startDay || day > endDay) return [];
     const from = day === startDay ? clockMinutes(entry.start) : 0;
     const end = entry.end === undefined ? from + MOMENT_MINUTES : clockMinutes(entry.end - 60_000) + 1;
-    return [
-      {
-        entry,
-        from,
-        to: day === endDay ? Math.max(from + 1, Math.min(end, DAY_MINUTES)) : DAY_MINUTES,
-        column: 0,
-        columns: 1,
-      },
-    ];
+    const to = day === endDay ? Math.max(from + 1, Math.min(end, DAY_MINUTES)) : DAY_MINUTES;
+    return [{ entry, from, to, continued: day !== startDay, left: 0, width: 1 }];
   });
   blocks.sort((a, b) => a.from - b.from || b.to - a.to);
+  /** Shares `width` of the column from `left` out among some of a group. */
+  const share = (group: Block[], left: number, width: number) => {
+    const column = new Map<Block, number>();
+    for (const block of group) {
+      const taken = new Set([...column].filter(([one]) => heightEnd(one) > block.from).map(([, taken]) => taken));
+      let free = 0;
+      while (taken.has(free)) free++;
+      column.set(block, free);
+    }
+    const columns = Math.max(0, ...column.values()) + 1;
+    for (const [block, at] of column) {
+      block.left = left + (at / columns) * width;
+      block.width = width / columns;
+    }
+  };
   let group: Block[] = [];
   let ends = 0;
   const close = () => {
-    const columns = Math.max(0, ...group.map((block) => block.column)) + 1;
-    for (const block of group) block.columns = columns;
+    const events = group.filter((block) => block.entry.source === 'events');
+    const others = group.filter((block) => block.entry.source !== 'events');
+    const split = events.length > 0 && others.length > 0 ? EVENTS_SHARE : events.length > 0 ? 1 : 0;
+    share(events, 0, split);
+    share(others, split, 1 - split);
     group = [];
   };
   for (const block of blocks) {
     // A short one is drawn as tall as a moment, so it takes up that much.
-    if (group.length > 0 && block.from >= ends) close();
-    const taken = new Set(group.filter((one) => heightEnd(one) > block.from).map((one) => one.column));
-    while (taken.has(block.column)) block.column++;
+    if (block.from >= ends) close();
     ends = group.length === 0 ? heightEnd(block) : Math.max(ends, heightEnd(block));
     group.push(block);
   }
@@ -209,8 +226,6 @@ const EMPTY: CalendarPage = { entries: [], events: [], frequent: [] };
 const calendarPath = (node: string) => `/api/nodes/${encodeURIComponent(node)}/calendar`;
 /** Frames come in bursts (a Patrol's list, then its run), and one read covers them. */
 const SETTLE_MS = 150;
-/** The wait before asking for the rest of a stretch the hub hadn't worked out in time. */
-const REST_MS = 300;
 
 /**
  * A Kingdom's Calendar over some days, read again when its events or Patrols change and when the socket comes back.
@@ -240,12 +255,6 @@ export function useCalendar(
       });
     return () => abort.abort();
   }, [node, from, to, round]);
-
-  useEffect(() => {
-    if (!state.page.partial) return;
-    const timer = setTimeout(reload, REST_MS);
-    return () => clearTimeout(timer);
-  }, [state.page, reload]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;

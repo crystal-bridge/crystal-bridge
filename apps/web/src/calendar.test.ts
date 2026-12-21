@@ -86,10 +86,10 @@ describe('blocks', () => {
       ],
       day,
     );
-    expect(blocks.map(({ entry, column, columns }) => [entry.key, column, columns])).toEqual([
-      ['a', 0, 2],
-      ['b', 1, 2],
-      ['c', 0, 2],
+    expect(blocks.map(({ entry, left, width }) => [entry.key, left, width])).toEqual([
+      ['a', 0, 0.5],
+      ['b', 0.5, 0.5],
+      ['c', 0, 0.5],
       ['d', 0, 1],
     ]);
   });
@@ -99,17 +99,26 @@ describe('blocks', () => {
       [timed('run', day, '09:00'), timed('call', day, '09:10', '09:15'), timed('later', day, '09:45')],
       day,
     );
-    expect(blocks.map(({ entry, column, columns }) => [entry.key, column, columns])).toEqual([
-      ['run', 0, 2],
-      ['call', 1, 2],
+    expect(blocks.map(({ entry, left, width }) => [entry.key, left, width])).toEqual([
+      ['run', 0, 0.5],
+      ['call', 0.5, 0.5],
       ['later', 0, 1],
     ]);
+  });
+
+  it('keeps most of the width for your events when Patrols set out during them', () => {
+    const runs = ['09:10', '09:15'].map((clock) => ({ ...timed(clock, day, clock), source: 'patrols' }));
+    const blocks = blocksOn([timed('focus', day, '09:00', '11:00'), ...runs], day);
+    expect(blocks[0]).toMatchObject({ left: 0, width: 0.72 });
+    expect(blocks[1]!.left).toBeCloseTo(0.72);
+    expect(blocks[2]!.left).toBeCloseTo(0.86);
+    expect(blocksOn(runs, day)[0]).toMatchObject({ left: 0, width: 0.5 });
   });
 
   it('splits one that goes past midnight, and one that ends at midnight stays on its day', () => {
     const late = timed('late', day, '22:00', '02:00', '2026-12-22');
     expect(blocksOn([late], day)[0]).toMatchObject({ from: 1320, to: 1440 });
-    expect(blocksOn([late], '2026-12-22')[0]).toMatchObject({ from: 0, to: 120 });
+    expect(blocksOn([late], '2026-12-22')[0]).toMatchObject({ from: 0, to: 120, continued: true });
     const ends = timed('ends', day, '22:00', '00:00', '2026-12-22');
     expect(blocksOn([ends], day)[0]).toMatchObject({ from: 1320, to: 1440 });
     expect(blocksOn([ends], '2026-12-22')).toEqual([]);

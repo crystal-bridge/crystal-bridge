@@ -16,10 +16,11 @@ import {
   eventOf,
   type EventRepeat,
   moveStart,
+  setAllDay,
   newEventDraft,
 } from '../calendarForm.js';
 import { weekdayOf } from '../patrolForm.js';
-import { DEFAULT_COLOUR, EVENT_TONES } from '../theme/calendarTones.js';
+import { CALENDAR_TONE, DEFAULT_COLOUR, EVENT_TONES } from '../theme/calendarTones.js';
 import { Icon } from '../theme/icons.js';
 import { ProjectPicker } from './ProjectPicker.js';
 import { focusRing, NumberField, WeekdayPicks } from './ScheduleFields.js';
@@ -49,9 +50,9 @@ const REPEATS: { value: EventRepeat; label: string }[] = [
 ];
 const UNITS: Partial<Record<EventRepeat, string>> = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' };
 const ENDS = [
-  { value: 'never', label: 'never' },
-  { value: 'on', label: 'on a date' },
-  { value: 'after', label: 'after a number of times' },
+  { value: 'never', label: 'you delete it' },
+  { value: 'on', label: 'a date' },
+  { value: 'after', label: 'a number of times' },
 ];
 const small = 'cb-field py-0.5 text-sm';
 
@@ -69,15 +70,11 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const before = document.activeElement;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.isComposing) close.current();
     };
     window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (before instanceof HTMLElement) before.focus();
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   async function save(event: SyntheticEvent) {
@@ -156,51 +153,56 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              aria-label="First day"
-              type="date"
-              className={small}
-              value={draft.date}
-              onChange={(event) => event.target.value && setDraft(moveStart(draft, event.target.value, draft.time))}
-            />
-            {!draft.allDay && (
+          <div className="grid grid-cols-[auto_1fr] items-center gap-2">
+            <span>Starts</span>
+            <span className="flex flex-wrap items-center gap-2">
               <input
-                aria-label="Starts at"
-                type="time"
+                aria-label="First day"
+                type="date"
                 className={small}
-                value={draft.time}
-                onChange={(event) =>
-                  event.target.value && setDraft(moveStart(draft, draft.date, event.target.value.slice(0, 5)))
-                }
+                value={draft.date}
+                onChange={(event) => event.target.value && setDraft(moveStart(draft, event.target.value, draft.time))}
               />
-            )}
-            <span>to</span>
-            {!draft.allDay && (
+              {!draft.allDay && (
+                <input
+                  aria-label="Starts at"
+                  type="time"
+                  className={small}
+                  value={draft.time}
+                  onChange={(event) =>
+                    event.target.value && setDraft(moveStart(draft, draft.date, event.target.value.slice(0, 5)))
+                  }
+                />
+              )}
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  className="cb-check"
+                  checked={draft.allDay}
+                  onChange={(event) => setDraft(setAllDay(draft, event.target.checked))}
+                />
+                All day
+              </label>
+            </span>
+            <span>Ends</span>
+            <span className="flex flex-wrap items-center gap-2">
               <input
-                aria-label="Ends at"
-                type="time"
+                aria-label="Last day"
+                type="date"
                 className={small}
-                value={draft.endTime}
-                onChange={(event) => event.target.value && set({ endTime: event.target.value.slice(0, 5) })}
+                value={draft.endDate}
+                onChange={(event) => event.target.value && set({ endDate: event.target.value })}
               />
-            )}
-            <input
-              aria-label="Last day"
-              type="date"
-              className={small}
-              value={draft.endDate}
-              onChange={(event) => event.target.value && set({ endDate: event.target.value })}
-            />
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                className="cb-check"
-                checked={draft.allDay}
-                onChange={(event) => set({ allDay: event.target.checked })}
-              />
-              All day
-            </label>
+              {!draft.allDay && (
+                <input
+                  aria-label="Ends at"
+                  type="time"
+                  className={small}
+                  value={draft.endTime}
+                  onChange={(event) => event.target.value && set({ endTime: event.target.value.slice(0, 5) })}
+                />
+              )}
+            </span>
           </div>
           {!draft.allDay && draft.timezone !== zone && (
             <p className="text-xs text-neutral-500">{`Times are in ${draft.timezone}.`}</p>
@@ -224,7 +226,7 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
                     <label htmlFor={`${id}-n`}>every</label>
                     <NumberField
                       id={`${id}-n`}
-                      max={99}
+                      max={999}
                       className={`${small} w-16`}
                       value={draft.interval}
                       onChange={(interval) => set({ interval })}
@@ -245,9 +247,9 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
               )}
               {unit && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span>Ends</span>
+                  <span>Repeats until</span>
                   <ThemedSelect
-                    label="Ends"
+                    label="Repeats until"
                     size="sm"
                     value={draft.end}
                     options={ENDS}
@@ -255,7 +257,7 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
                   />
                   {draft.end === 'on' && (
                     <input
-                      aria-label="Repeats until"
+                      aria-label="Last repeat"
                       type="date"
                       className={small}
                       value={draft.until}
@@ -321,7 +323,7 @@ export function EventForm({ start, zone, projects, onSave, onClose }: EventFormP
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1 rounded bg-teal-700 px-3 py-1 text-white hover:bg-teal-800 disabled:opacity-50"
+              className={`inline-flex items-center gap-1 rounded ${CALENDAR_TONE.action} px-3 py-1 disabled:opacity-50`}
             >
               <Icon name="calendar" size={14} />
               {saving ? 'Saving…' : 'Save'}

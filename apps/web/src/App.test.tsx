@@ -2259,6 +2259,8 @@ describe('App Watchtower', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Backup check/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Open run' }));
     expect(window.location.hash).toBe('#/k/node-b/w');
+    // On that Patrol's runs, which a Watchtower opened by its tab keeps shut.
+    expect((await screen.findAllByRole('button', { name: 'Hide runs' })).length).toBeGreaterThan(0);
 
     cleanup();
     window.history.replaceState(null, '', '/#/k/node-b/c');

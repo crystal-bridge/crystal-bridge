@@ -2358,8 +2358,10 @@ describe('startNode', () => {
     expect(created[0]!.opts.cwd).toBe(path);
   });
 
-  it('starts a session in a folder written from home, as a shell would', async () => {
-    createNode();
+  it('reads a folder written from home as a shell would, for a session, its worktree and its inventory', async () => {
+    const worktrees = vi.fn(async (cwd: string) => ({ path: `${cwd}-tree`, root: cwd, branch: 'b' }));
+    const listInventory = vi.fn(async () => []);
+    createNode({ worktrees, listInventory });
     const conn = await nextConnection(harness, 0);
     await waitForFrame(conn, (f) => f.kind === 'hello');
     for (const cwd of ['~/code/app', '~', '/w/~old']) {
@@ -2368,6 +2370,16 @@ describe('startNode', () => {
       await waitForFrame(conn, (f) => f.type === 'session.started' && f.session === session);
     }
     expect(created.map((one) => one.opts.cwd)).toEqual([join(homedir(), 'code/app'), join(homedir()), '/w/~old']);
+
+    const session = randomUUID();
+    conn.socket.send(
+      JSON.stringify({ type: 'session.start', node: 'test', session, cwd: '~/code/app', prompt: 'p', worktree: true }),
+    );
+    await waitForFrame(conn, (f) => f.type === 'session.started' && f.session === session);
+    expect(worktrees).toHaveBeenCalledWith(join(homedir(), 'code/app'), session);
+    conn.socket.send(JSON.stringify({ kind: 'list-inventory', requestId: randomUUID(), cwd: '~/code/app' }));
+    await waitForFrame(conn, (f) => f.kind === 'inventory-listed');
+    expect(listInventory).toHaveBeenCalledWith(join(homedir(), 'code/app'));
   });
 
   it('answers with a node-error, and starts nothing, when the worktree cannot be made', async () => {
