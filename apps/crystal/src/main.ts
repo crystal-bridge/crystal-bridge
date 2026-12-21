@@ -192,6 +192,7 @@ async function main(): Promise<void> {
     onTitle: (session, title) => node.titleQuest(session, title),
     onErrand: (session, errand) => node.leaveErrand(session, errand),
     onDeed: (session, deed) => node.recordDeed(session, deed),
+    onEvent: (session, event) => node.addEvent(session, event),
     status: () => node.status(),
     onHook: (session, event, body) => hooks.dispatch(session, event, body),
   });

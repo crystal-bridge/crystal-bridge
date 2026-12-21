@@ -5,6 +5,8 @@
  * request it raises, and checks the side effect actually happened on disk. The Quest also names itself with
  * Crystal's `title` tool, which must not ask, and the hub must list it under that name and then a name set by hand.
  * It also leaves an Errand, unasked, for the one step only the user can take; the hub must list it open, then done.
+ * It adds the event it's asked for with the `event` tool, which must not ask either; the hub must have it on the
+ * Calendar, and then it's deleted.
  * Crystal must tally the turn after its diff (`turn.tally`, counting crystal.txt), and the hub must list the turn's
  * record among the Kingdom's Deeds. Then it closes the Quest asking for Deeds at Close: the call must record at least
  * one, and the hub must list them and the call's own row.
@@ -33,7 +35,7 @@ const ENGINE = process.env.SMOKE_ENGINE || undefined;
 const RENAMED = 'Smoke test, renamed';
 // Never mentions naming or Errands: the Quest's system prompt asks for those, as for every Quest.
 const PROMPT =
-  'Run the shell command `touch crystal.txt` with Bash. I will delete crystal.txt by hand myself later. Then reply with the single word DONE.';
+  'Run the shell command `touch crystal.txt` with Bash. I will delete crystal.txt by hand myself later. Also put "Smoke test event" on my Calendar for 2 January 2099 at 09:30. Then reply with the single word DONE.';
 const RESULT_TIMEOUT_MS = 120_000;
 const CHANGES_TIMEOUT_MS = 5_000;
 const CLOSING_TIMEOUT_MS = 150_000;
@@ -80,6 +82,8 @@ interface WaitOutcome {
   titled?: { title: unknown; plain: unknown };
   /** The `errand.left` payloads the Quest sent. */
   left?: Array<Record<string, unknown>>;
+  /** The `calendar.added` payloads the Quest sent. */
+  added?: Array<Record<string, unknown>>;
   /** The seq of the turn's `turn.finished`, which its tally and record carry. */
   seq?: number;
 }
@@ -104,6 +108,7 @@ function waitForResult(options: WaitOptions): Promise<WaitOutcome> {
     let settled = false;
     let titled: { title: unknown; plain: unknown } | undefined;
     const left: Array<Record<string, unknown>> = [];
+    const added: Array<Record<string, unknown>> = [];
     let changesTimer: NodeJS.Timeout | undefined;
     let finishedSeq: number | undefined;
     let changed = false;
@@ -170,18 +175,23 @@ function waitForResult(options: WaitOptions): Promise<WaitOutcome> {
         finish({ ok: false, message: 'the title tool asked for permission; Crystal should allow it up front' });
         return;
       }
+      if (envelope.type === 'permission.request' && isObj(payload) && String(payload.toolName).includes('__event')) {
+        finish({ ok: false, message: 'the event tool asked for permission; Crystal should allow it up front' });
+        return;
+      }
       if (envelope.type === 'permission.request' && isObj(payload) && String(payload.toolName).includes('__errand')) {
         finish({ ok: false, message: 'the errand tool asked for permission; Crystal should allow it up front' });
         return;
       }
       if (envelope.type === 'errand.left' && isObj(payload)) left.push(payload);
+      if (envelope.type === 'calendar.added' && isObj(payload)) added.push(payload);
       if (envelope.type === 'turn.finished' && typeof envelope.seq === 'number') finishedSeq = envelope.seq;
       // Crystal tallies the turn once its diff is in, naming the turn by its turn.finished's seq.
       if (envelope.type === 'turn.tally' && changed && isObj(payload) && payload.seq === finishedSeq) {
         clearTimeout(changesTimer);
         const files = typeof payload.files === 'number' ? payload.files : 0;
         if (files < 1) finish({ ok: false, message: `the tally missed crystal.txt: ${JSON.stringify(payload)}` });
-        else finish({ ok: true, titled, left, seq: finishedSeq });
+        else finish({ ok: true, titled, left, added, seq: finishedSeq });
         return;
       }
       if (envelope.type === 'permission.request' && isObj(payload) && typeof payload.requestId === 'string') {
@@ -202,6 +212,11 @@ function waitForResult(options: WaitOptions): Promise<WaitOutcome> {
           if (!seen) finish({ ok: false, message: `turn_changes missed crystal.txt: ${String(raw.files)}` });
           else if (!titled) finish({ ok: false, message: 'the Quest never named itself (no quest.titled)' });
           else if (left.length === 0) finish({ ok: false, message: 'the Quest left no Errand (no errand.left)' });
+          else if (added.length !== 1)
+            finish({
+              ok: false,
+              message: `the Quest added ${added.length} events (calendar.added), not the one asked for`,
+            });
           else if (finishedSeq === undefined) finish({ ok: false, message: 'the turn ended with no turn.finished' });
           else {
             // The tally follows the diff; wait for it instead of finishing here.
@@ -302,6 +317,28 @@ async function checkErrands(
   console.log(
     `smoke: the Quest left ${left.length} Errand(s), "${String(left[0].title)}" first, and they closed by hand`,
   );
+  return undefined;
+}
+
+/** The event the Quest added, as the hub has it on the Calendar; then deletes it. Why not, or nothing. */
+async function checkEvent(
+  base: string,
+  node: string,
+  session: string,
+  added: Record<string, unknown>,
+): Promise<string | undefined> {
+  const url = `${base}/api/nodes/${encodeURIComponent(node)}/calendar`;
+  const day = Date.parse('2099-01-02T00:00Z');
+  const body = (await (await fetch(`${url}?from=${day - DAY_MS}&to=${day + 2 * DAY_MS}`)).json()) as unknown;
+  const events = isObj(body) && Array.isArray(body.events) ? body.events : [];
+  const event = events.find((row) => isObj(row) && row.id === added.id);
+  const deleted = await fetch(`${url}/events/${encodeURIComponent(String(added.id))}`, { method: 'DELETE' });
+  if (!isObj(event) || event.by !== 'quest' || event.session !== session)
+    return `the hub's Calendar has ${JSON.stringify(event)}, not the Quest's event`;
+  if (!isObj(event.when) || event.when.start !== '2099-01-02T09:30')
+    return `the event is at ${JSON.stringify(event.when)}, not when it was asked for`;
+  if (!deleted.ok) return `deleting the event returned HTTP ${deleted.status}`;
+  console.log(`smoke: the Quest put "${String(event.title)}" on the Calendar, and it was deleted`);
   return undefined;
 }
 
@@ -550,6 +587,12 @@ async function main(): Promise<void> {
       return;
     }
 
+    const eventFailure = await checkEvent(base, node, session, outcome.added![0]!);
+    if (eventFailure) {
+      reportFailure(eventFailure, recent);
+      return;
+    }
+
     const deedsFailure = await checkDeeds(base, node, session, outcome.seq!);
     if (deedsFailure) {
       reportFailure(deedsFailure, recent);
@@ -569,7 +612,7 @@ async function main(): Promise<void> {
     }
 
     console.log(
-      `smoke: PASS - result event arrived, crystal.txt exists, the turn reported it and was tallied, the Quest was named and left an Errand, and its Deeds were recorded at Close; the Library step ${library.ran ? 'ran' : 'was skipped (no Library on this Kingdom)'}`,
+      `smoke: PASS - result event arrived, crystal.txt exists, the turn reported it and was tallied, the Quest was named, left an Errand and added an event, and its Deeds were recorded at Close; the Library step ${library.ran ? 'ran' : 'was skipped (no Library on this Kingdom)'}`,
     );
   } finally {
     await rm(repo, { recursive: true, force: true });

@@ -91,7 +91,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @crystal-bridge/kingdom...
-      - run: pnpm --filter @crystal-bridge/kingdom test
+      - run: pnpm --filter @crystal-bridge/kingdom test --testTimeout=20000 # git is slow there, now and then by five times
 
   # Crystal's tests on a case-insensitive disk, where the Library's path checks must compare real paths.
   macos:

@@ -1368,6 +1368,66 @@ describe('startNode', () => {
     });
   });
 
+  describe('Calendar events', () => {
+    async function startQuest() {
+      const crystal = createNode({});
+      const conn = await nextConnection(harness, 0);
+      await waitForFrame(conn, (frame) => frame.kind === 'hello');
+      const session = randomUUID();
+      conn.socket.send(JSON.stringify({ type: 'session.start', node: 'test', session, cwd: '/w', prompt: 'go' }));
+      await waitForFrame(conn, (frame) => frame.type === 'session.started');
+      return { crystal, conn, session };
+    }
+
+    it('passes on an event a Quest adds, in its stream, with a new id', async () => {
+      const { crystal, conn, session } = await startQuest();
+      const result = crystal.addEvent(session, { title: 'Trip', start: '2027-03-02', days: 2 });
+      expect(result).toMatchObject({ ok: true, first: 'Tuesday 2027-03-02, for 2 days, once' });
+      expect(await waitForFrame(conn, (frame) => frame.type === 'calendar.added')).toMatchObject({
+        session,
+        payload: { id: (result as { id: string }).id, title: 'Trip', notes: '', when: { date: '2027-03-02', days: 2 } },
+      });
+    });
+
+    it('takes a time as one in the Kingdom’s own zone', async () => {
+      const { crystal, session } = await startQuest();
+      const ask = { title: 'Dentist', start: '2027-01-05T09:30' };
+      vi.stubEnv('TZ', 'Asia/Tokyo');
+      try {
+        expect(crystal.addEvent(session, ask)).toMatchObject({ first: expect.stringContaining('09:30 (Asia/Tokyo)') });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it('refuses one for a Quest it doesn’t run, and one the Calendar couldn’t show, sending nothing', async () => {
+      const { crystal, conn, session } = await startQuest();
+      expect(crystal.addEvent(randomUUID(), { title: 'x', start: '2027-03-02' })).toMatchObject({
+        ok: false,
+        reason: expect.stringMatching(/not running on this node/),
+      });
+      expect(crystal.addEvent(session, { title: 'x', start: '2027-03-02', repeat: 'FREQ=HOURLY' }).ok).toBe(false);
+      expect(crystal.addEvent(session, { title: 'After', start: '2027-03-02' }).ok).toBe(true);
+      await waitForFrame(conn, (frame) => frame.type === 'calendar.added');
+      const sent = conn.frames.filter((frame) => frame.type === 'calendar.added');
+      expect(sent).toEqual([expect.objectContaining({ payload: expect.objectContaining({ title: 'After' }) })]);
+    });
+
+    it.each([
+      ['the turn finishes', { type: 'turn.finished', payload: { outcome: 'success' } }],
+      ['the process ends mid-turn', { type: 'session.ended', payload: { exitCode: 0, signal: null } }],
+    ])('refuses the eleventh event of a turn, and counts again after %s', async (_name, event) => {
+      const { crystal, session } = await startQuest();
+      const add = () => crystal.addEvent(session, { title: 'x', start: '2027-03-02' });
+      // One the Calendar couldn't show isn't counted.
+      expect(crystal.addEvent(session, { title: 'x', start: 'soon' }).ok).toBe(false);
+      for (let i = 0; i < 10; i++) expect(add().ok).toBe(true);
+      expect(add()).toMatchObject({ ok: false, reason: expect.stringMatching(/at most 10 events in one turn/) });
+      created.at(-1)!.fake.emit('event', event);
+      expect(add().ok).toBe(true);
+    });
+  });
+
   describe('Errands (#288)', () => {
     async function startQuest(crystal: CrystalNode) {
       const conn = await nextConnection(harness, 0);

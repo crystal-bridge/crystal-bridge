@@ -538,6 +538,10 @@ A restore loses only what happened after that backup; Crystals resend events the
 - A Kingdom's Calendar events are kept on the hub in `calendar_events` (migration 15). The Patrols beside them are worked
   out from what the hub already holds, so nothing needs filling in.
 - An event a Quest adds that the hub can't keep (a full Calendar, say) is left out, with the reason in the hub's log.
+- Update the hub before the Kingdoms. An older hub stores `calendar.added` as an event it doesn't know, and the Quest
+  still says it added one.
+- A Quest started before the release that added the `event` tool, or adopted, has no line about it, and nor does a fork of
+  one: a fork carries its source's line. It still can when you name the tool.
 - The release that added it applied migration 15, so rolling back past it refuses to start (see
   [Rolling back](#rolling-back)).
 

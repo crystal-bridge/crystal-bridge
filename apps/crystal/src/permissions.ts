@@ -8,10 +8,12 @@ import {
   ErrandBody,
   MAX_DEEDS_PER_TURN,
   MAX_ERRANDS_PER_TURN,
+  MAX_EVENTS_PER_TURN,
   QuestTitle,
   type QuestTitledPayload,
 } from '@crystal-bridge/protocol';
 import { z } from 'zod';
+import { EventAsk } from './events.js';
 
 /**
  * The documented `--permission-prompt-tool` decision shape: a single text content
@@ -49,6 +51,8 @@ export interface SummonTool {
   call(session: string, args: Record<string, unknown>): Promise<unknown>;
 }
 
+export type EventAnswer = { ok: true; id: string; first: string } | { ok: false; reason: string };
+
 export interface CreatePermissionServerOptions {
   port: number;
   host?: string;
@@ -76,6 +80,11 @@ export interface CreatePermissionServerOptions {
     session: string,
     deed: { deed: string; detail?: string },
   ) => { ok: true; id: string } | { ok: false; reason: string };
+  /**
+   * Offers Quests the `event` tool: adds an event to the Kingdom's Calendar. Returns its id and when it's first on, or
+   * why it was refused, as the tool's error.
+   */
+  onEvent?: (session: string, event: EventAsk) => EventAnswer;
   /** Served on `GET /status` (localhost only), e.g. so a deploy can wait until no session is mid-turn. */
   status?: () => unknown;
   /** Hook calls other than PermissionRequest from interactive sessions (SessionStart, Stop, Notification). */
@@ -150,8 +159,11 @@ const DeedInputShape = {
 /** The `deed` tool as the CLI names it, for allowing it up front. */
 export const DEED_TOOL = 'mcp__crystal__deed';
 
+/** The `event` tool as the CLI names it, for allowing it up front. */
+export const EVENT_TOOL = 'mcp__crystal__event';
+
 /** Crystal's tools a Quest may call without asking: allowed up front on both engines. */
-export const QUEST_TOOLS = [TITLE_TOOL, ERRAND_TOOL, DEED_TOOL] as const;
+export const QUEST_TOOLS = [TITLE_TOOL, ERRAND_TOOL, DEED_TOOL, EVENT_TOOL] as const;
 
 /** The Errand line of every new Quest's system prompt (the CLI defers MCP tools, test/fixtures/README.md). */
 export const ERRAND_INSTRUCTION =
@@ -172,6 +184,15 @@ export const DEED_DESCRIPTION =
   "Record an outcome of this session for the user's log of what their sessions achieved: one line, with an optional " +
   `detail. At most ${MAX_DEEDS_PER_TURN} a turn, only for outcomes that matter. Answers with its id.`;
 
+/** The Calendar line of every new Quest's system prompt. */
+export const EVENT_INSTRUCTION =
+  'When the user asks for something to go on their Calendar, load mcp__crystal__event with ToolSearch and add it.';
+
+export const EVENT_DESCRIPTION =
+  "Add an event to the user's Calendar, only when they ask for it. An event starts nothing and sends no reminder. At " +
+  `most ${MAX_EVENTS_PER_TURN} a turn; something regular is one event with \`repeat\`. You can't change or remove one ` +
+  'afterwards: the user does that on the Calendar. Answers with the day it is first on, so check that day.';
+
 /** The Library line of a new Quest's system prompt on a Kingdom with a Library (docs/LIBRARY.md). */
 export const LIBRARY_INSTRUCTION = (dir: string): string =>
   `When the user asks for a doc to keep, write it as a Markdown Tome in the Library folder, ${dir}, at the path they ` +
@@ -179,7 +200,7 @@ export const LIBRARY_INSTRUCTION = (dir: string): string =>
 
 /** The one `--append-system-prompt` value a new Quest or fork gets: the CLI keeps it for every later resume. */
 export function questPrompt({ library }: { library?: string } = {}): string {
-  const base = `${TITLE_INSTRUCTION} ${ERRAND_INSTRUCTION} ${DEED_INSTRUCTION}`;
+  const base = `${TITLE_INSTRUCTION} ${ERRAND_INSTRUCTION} ${DEED_INSTRUCTION} ${EVENT_INSTRUCTION}`;
   return library ? `${base} ${LIBRARY_INSTRUCTION(library)}` : base;
 }
 
@@ -193,6 +214,7 @@ function buildMcpServer(
   onTitle?: CreatePermissionServerOptions['onTitle'],
   onErrand?: CreatePermissionServerOptions['onErrand'],
   onDeed?: CreatePermissionServerOptions['onDeed'],
+  onEvent?: CreatePermissionServerOptions['onEvent'],
 ): McpServer {
   const server = new McpServer({ name: 'crystal-permissions', version: '0.0.0' });
 
@@ -268,6 +290,15 @@ function buildMcpServer(
     });
   }
 
+  if (onEvent) {
+    server.registerTool('event', { description: EVENT_DESCRIPTION, inputSchema: EventAsk }, async (args) => {
+      const result = onEvent(session, args);
+      return result.ok
+        ? { content: [{ type: 'text' as const, text: `Added event ${result.id}, first on ${result.first}.` }] }
+        : { content: [{ type: 'text' as const, text: result.reason }], isError: true };
+    });
+  }
+
   return server;
 }
 
@@ -299,6 +330,7 @@ export async function createPermissionServer(options: CreatePermissionServerOpti
       options.onTitle,
       options.onErrand,
       options.onDeed,
+      options.onEvent,
     );
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
 

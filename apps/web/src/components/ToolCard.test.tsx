@@ -10,8 +10,10 @@ import {
   HelperBackLine,
   isAgentCall,
   DeedLine,
+  EventLine,
   isCrystalSearch,
   isDeedCall,
+  isEventCall,
   isErrandCall,
   isSummonStart,
   isTitleCall,
@@ -511,5 +513,42 @@ describe('DeedLine (#289)', () => {
     const line = screen.getByText('Your Quest couldn’t record a Deed.');
     expect(line.closest('summary')?.className).toMatch(/text-red/);
     expect(screen.getByText(reason).closest('details')).toBe(line.closest('details'));
+  });
+});
+
+describe('EventLine', () => {
+  afterEach(() => cleanup());
+  const call = {
+    kind: 'tool',
+    id: 't',
+    name: 'mcp__crystal__event',
+    input: { title: 'Dentist', start: '2027-01-05T09:30' },
+    done: true,
+    isError: false,
+    denied: false,
+    output: 'Added event e, first on Tuesday 2027-01-05 at 09:30 (UTC).',
+  } as unknown as ComponentProps<typeof EventLine>['tool'];
+
+  it('takes only Crystal’s event tool, and leaves out the search that loads it', () => {
+    expect(isEventCall(call)).toBe(true);
+    expect(isEventCall({ ...call, name: 'mcp__other__event' })).toBe(false);
+    const search = { ...call, name: 'ToolSearch', input: { query: 'select:mcp__crystal__event' } };
+    expect(isCrystalSearch(search)).toBe(true);
+  });
+
+  it('names the event, with when it is folded inside', () => {
+    render(<EventLine tool={call} />);
+    const line = screen.getByText('Your Quest marked the Calendar.');
+    expect(line.closest('summary')?.className).not.toMatch(/red|blue/);
+    expect(screen.getByText('Dentist')).toBeTruthy();
+    expect(screen.getByText(/first on Tuesday/).closest('details')).toBe(line.closest('details'));
+  });
+
+  it('says one could not be added, in red, with the reason inside', () => {
+    render(<EventLine tool={{ ...call, isError: true, output: 'that repeat never comes round' }} />);
+    const line = screen.getByText('Your Quest couldn’t mark the Calendar.');
+    expect(line.closest('summary')?.className).toMatch(/text-red/);
+    expect(screen.queryByText('Dentist')).toBeNull();
+    expect(screen.getByText('that repeat never comes round').closest('details')).toBe(line.closest('details'));
   });
 });

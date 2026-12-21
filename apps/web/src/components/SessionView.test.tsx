@@ -58,6 +58,30 @@ function renderView(envelopes: Envelope[], errors = errorSource(), onAnswer = vi
 describe('SessionView team of helpers', () => {
   afterEach(cleanup);
 
+  it('draws an event a Quest added as its own line', () => {
+    renderView([
+      envelope(0, 'session.started', { cwd: '/w', prompt: 'p', label: 'p' }),
+      envelope(1, 'claude.event', {
+        engine: 'claude',
+        raw: {
+          type: 'assistant',
+          message: {
+            id: 'm',
+            content: [
+              {
+                type: 'tool_use',
+                id: 'e',
+                name: 'mcp__crystal__event',
+                input: { title: 'Dentist', start: '2027-01-05' },
+              },
+            ],
+          },
+        },
+      }),
+    ]);
+    expect(screen.getByText('Dentist').closest('summary')!.textContent).toContain('marked the Calendar');
+  });
+
   it('shows a team on one job as different Classes, in the chat', () => {
     const manifest = JSON.parse(shippedManifest) as HeroManifest;
     const call = (seq: number, id: string, description: string) =>

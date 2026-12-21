@@ -7,6 +7,7 @@ import {
   createPermissionServer,
   QUEST_TOOLS,
   ERRAND_INSTRUCTION,
+  EVENT_INSTRUCTION,
   DEED_INSTRUCTION,
   type PermissionDecision,
   type PermissionRequest,
@@ -463,11 +464,16 @@ describe('the errand tool (#288)', () => {
     expect(ERRAND_INSTRUCTION).toContain('reply');
     expect(QUEST_PROMPT).toContain(TITLE_INSTRUCTION);
     expect(QUEST_PROMPT).toContain(ERRAND_INSTRUCTION);
-    expect(QUEST_TOOLS).toEqual(['mcp__crystal__title', 'mcp__crystal__errand', 'mcp__crystal__deed']);
+    expect(QUEST_TOOLS).toEqual([
+      'mcp__crystal__title',
+      'mcp__crystal__errand',
+      'mcp__crystal__deed',
+      'mcp__crystal__event',
+    ]);
   });
 
   it('adds one Library line to the Quest prompt, and only when it is given a folder (#290)', () => {
-    expect(questPrompt()).toBe(`${TITLE_INSTRUCTION} ${ERRAND_INSTRUCTION} ${DEED_INSTRUCTION}`);
+    expect(questPrompt()).toBe(`${TITLE_INSTRUCTION} ${ERRAND_INSTRUCTION} ${DEED_INSTRUCTION} ${EVENT_INSTRUCTION}`);
     expect(QUEST_PROMPT).toBe(questPrompt());
     const withLibrary = questPrompt({ library: '/w/library' });
     expect(withLibrary.startsWith(QUEST_PROMPT + ' ')).toBe(true);
@@ -575,7 +581,12 @@ describe('the deed tool (#289)', () => {
     expect(QUEST_PROMPT).toContain(TITLE_INSTRUCTION);
     expect(QUEST_PROMPT).toContain(ERRAND_INSTRUCTION);
     expect(QUEST_PROMPT).toContain(DEED_INSTRUCTION);
-    expect(QUEST_TOOLS).toEqual(['mcp__crystal__title', 'mcp__crystal__errand', 'mcp__crystal__deed']);
+    expect(QUEST_TOOLS).toEqual([
+      'mcp__crystal__title',
+      'mcp__crystal__errand',
+      'mcp__crystal__deed',
+      'mcp__crystal__event',
+    ]);
   });
 
   it('passes a Deed on with the Quest it came from', async () => {
@@ -601,6 +612,86 @@ describe('the deed tool (#289)', () => {
     expect(deeds).toEqual([]);
     refusal = 'A Quest may record at most 3 Deeds in one turn.';
     const refused = await client.callTool({ name: 'deed', arguments: { deed: 'x' } });
+    expect(refused.isError).toBe(true);
+    expect(refused.content).toEqual([{ type: 'text', text: refusal }]);
+  });
+});
+
+describe('the event tool', () => {
+  let server: PermissionServer;
+  let client: Client;
+  let asked: { session: string; event: unknown }[];
+  let refusal: string | undefined;
+
+  beforeEach(async () => {
+    asked = [];
+    refusal = undefined;
+    server = await createPermissionServer({
+      port: 0,
+      onRequest: async () => ({ behavior: 'allow' }),
+      onEvent: (session, event) => {
+        if (refusal) return { ok: false, reason: refusal };
+        asked.push({ session, event });
+        return { ok: true, id: 'event-1', first: 'Tuesday 2027-01-05 at 09:30 (UTC)' };
+      },
+    });
+    client = await connectClient(server, 'quest-1');
+  });
+
+  afterEach(async () => {
+    await client.close();
+    await server.close();
+  });
+
+  it('is offered, and the prompt line names it, ToolSearch and that the user asks first', async () => {
+    const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'event');
+    expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual([
+      'title',
+      'start',
+      'minutes',
+      'days',
+      'timezone',
+      'repeat',
+      'notes',
+      'project',
+      'colour',
+    ]);
+    expect(tool?.inputSchema.required).toEqual(['title', 'start']);
+    expect(EVENT_INSTRUCTION).toContain('mcp__crystal__event');
+    expect(EVENT_INSTRUCTION).toContain('ToolSearch');
+    expect(EVENT_INSTRUCTION).toContain('user asks');
+    expect(QUEST_PROMPT).toContain(EVENT_INSTRUCTION);
+  });
+
+  it('passes an event on with the Quest it came from, and answers when it first is', async () => {
+    const result = await client.callTool({
+      name: 'event',
+      arguments: { title: ' Dentist ', start: '2027-01-05T09:30', minutes: 30 },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([
+      { type: 'text', text: 'Added event event-1, first on Tuesday 2027-01-05 at 09:30 (UTC).' },
+    ]);
+    expect(asked).toEqual([
+      { session: 'quest-1', event: { title: 'Dentist', start: '2027-01-05T09:30', minutes: 30 } },
+    ]);
+  });
+
+  it('refuses a name it doesn’t know, rather than add an event without it', async () => {
+    for (const extra of [{ rule: 'FREQ=WEEKLY' }, { end: '2027-01-05T17:00' }, { color: 'red' }]) {
+      const refused = await client.callTool({
+        name: 'event',
+        arguments: { title: 'x', start: '2027-01-05T09:00', ...extra },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain(Object.keys(extra)[0]);
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it('turns a refusal into an error the Quest can read', async () => {
+    refusal = 'that repeat never comes round, or not for decades';
+    const refused = await client.callTool({ name: 'event', arguments: { title: 'x', start: '2027-01-05' } });
     expect(refused.isError).toBe(true);
     expect(refused.content).toEqual([{ type: 'text', text: refusal }]);
   });

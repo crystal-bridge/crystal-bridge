@@ -189,7 +189,7 @@ function buildArgs(
     mcpConfig(permissionUrl),
     '--permission-prompt-tool',
     'mcp__crystal__approve',
-    // Naming the Quest (#287) and leaving Errands (#288) never ask. The flag takes a list, so another flag follows it
+    // Crystal's own tools (naming the Quest, leaving Errands and so on) never ask. The flag takes a list, so another flag follows it
     // (--append-system-prompt on a new Quest, else --permission-mode).
     '--allowedTools',
     ...QUEST_TOOLS,

@@ -673,6 +673,24 @@ export function deedRefusedLine(theme: Words = words): Word {
   };
 }
 
+/** The chat's line when a Quest added an event to the Calendar. */
+export function eventAddedLine(theme: Words = words): Word {
+  const plain = `Added to the ${w('calendar', theme)}`;
+  return {
+    themed: theme === CLASSIC ? `${plain}.` : `Your ${w('quest', theme)} marked the ${w('calendar', theme)}.`,
+    plain,
+  };
+}
+
+/** The chat's line when a Quest's event was refused. */
+export function eventRefusedLine(theme: Words = words): Word {
+  const plain = `Adding to the ${w('calendar', theme)} failed`;
+  return {
+    themed: theme === CLASSIC ? plain : `Your ${w('quest', theme)} couldn’t mark the ${w('calendar', theme)}.`,
+    plain,
+  };
+}
+
 const CLOSING_REASONS: Record<Exclude<DeedsClosingOutcome, 'writing' | 'recorded'>, string> = {
   empty: 'the call wrote none',
   timeout: 'the call took too long',
