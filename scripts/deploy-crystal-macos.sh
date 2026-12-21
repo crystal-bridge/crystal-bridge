@@ -68,7 +68,7 @@ hub="wss://$(ssh "$airship" "tailscale status --json" | python3 -c 'import json,
 if [[ $mode == ship ]]; then
   echo "deploy: installing $sha on this Mac as node \"$node\" (hub $hub)"
   mkdir -p "$base/releases/$sha"
-  ship=(package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .nvmrc packages/protocol apps/crystal deploy/crystal)
+  ship=(package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .nvmrc packages apps/crystal deploy/crystal)
   git archive --format=tar HEAD -- "${ship[@]}" | tar -x -C "$base/releases/$sha"
   release=$base/releases/$sha
 else

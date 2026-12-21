@@ -139,6 +139,17 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX deeds_node_at ON deeds (node, at);
   CREATE INDEX deeds_node_project_at ON deeds (node, project, at);
   `,
+  // 15: Calendar events (docs/CALENDAR.md). The hub's own, per Kingdom, made by hand or from a Quest's `calendar.added`.
+  // `at` is the event's `when` (JSON): a repeating one is expanded when a page is read, so no query looks inside it, and
+  // a Kingdom keeps few enough that reading them all is cheap. `repeats` is counted against the limit on those.
+  `
+  CREATE TABLE calendar_events (
+    node TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, notes TEXT NOT NULL, project TEXT, colour TEXT,
+    at TEXT NOT NULL, repeats INTEGER NOT NULL, added_by TEXT NOT NULL, session TEXT,
+    created INTEGER NOT NULL, updated INTEGER NOT NULL,
+    PRIMARY KEY (node, id)
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

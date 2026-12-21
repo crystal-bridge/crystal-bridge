@@ -22,7 +22,7 @@ import {
   type ScoutRun,
 } from '@crystal-bridge/protocol';
 import { resolveClaudeBin } from './claude-bin.js';
-import { recurrenceOf, scheduleKey, type Recurrence } from './recurrence.js';
+import { recurrenceOf, scheduleKey, type Recurrence } from '@crystal-bridge/schedule';
 import { checkedFolder, projectFor, questPrompt, questPromptForItems } from './scout-actions.js';
 import {
   DEFAULT_SYNTHESIS_BUDGET_USD,

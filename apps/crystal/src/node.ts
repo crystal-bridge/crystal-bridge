@@ -81,7 +81,7 @@ import type { ReplayEvent } from './transcripts.js';
 import type { ClaudeSessionEvent } from './session.js';
 import type { ActResult, QuestStart } from './scouts.js';
 import { summaryLine, type ChangeResult, type PatrolQuestStart, type QuestEnded } from './patrols.js';
-import { preview } from './recurrence.js';
+import { preview } from '@crystal-bridge/schedule';
 
 /** The subset of `ClaudeSession` the node link drives, so tests can supply a fake. */
 export interface SessionLike {

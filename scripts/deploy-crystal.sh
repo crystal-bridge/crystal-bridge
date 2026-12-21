@@ -38,7 +38,7 @@ if [[ $mode == ship ]]; then
   echo "deploy: shipping $sha to $host as node \"$node\" (hub $hub)"
   # Only what Crystal runs: Kingdoms can belong to identities kept apart from this repo's, so no README,
   # CLAUDE.md, docs or plan (which name the repo's owner) go out.
-  ship=(package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .nvmrc packages/protocol apps/crystal deploy/crystal)
+  ship=(package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .nvmrc packages apps/crystal deploy/crystal)
   git archive --format=tar HEAD -- "${ship[@]}" | ssh "$host" "mkdir -p $base/releases/$sha && tar -x -C $base/releases/$sha"
 fi
 

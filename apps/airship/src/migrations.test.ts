@@ -167,7 +167,7 @@ describe('store migrations', () => {
     ]) {
       expect(rows[0]![column]).toBeNull();
     }
-    expect(db.pragma('user_version', { simple: true })).toBe(14);
+    expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION);
     const indexes = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'deeds'`).all();
     expect(indexes).toEqual(expect.arrayContaining([{ name: 'deeds_node_at' }, { name: 'deeds_node_project_at' }]));
     db.close();

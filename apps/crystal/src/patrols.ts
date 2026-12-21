@@ -18,7 +18,7 @@ import {
   type PatrolLink,
   type PermissionMode,
 } from '@crystal-bridge/protocol';
-import { recurrenceOf, scheduleKey, type Recurrence } from './recurrence.js';
+import { recurrenceOf, scheduleKey, type Recurrence } from '@crystal-bridge/schedule';
 import { checkedFolder } from './scout-actions.js';
 import { jitterOf, spawnCollector, type CollectRequest, type CollectResult, type Collector } from './scouts.js';
 

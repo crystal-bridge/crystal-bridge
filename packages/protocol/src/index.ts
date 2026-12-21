@@ -7,6 +7,7 @@ export * from './schedule.js';
 export * from './scouts.js';
 export * from './patrols.js';
 export * from './errands.js';
+export * from './calendar.js';
 export * from './deeds.js';
 export * from './loot.js';
 export * from './library.js';

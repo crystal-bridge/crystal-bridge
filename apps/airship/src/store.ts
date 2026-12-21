@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { type Boards, openBoards } from './boards.js';
+import { openCalendar, type Calendar } from './calendar.js';
 import { errandProject, openErrands, type Errands } from './errands.js';
 import { backfillDeeds, openDeeds, TurnFinishedRecord, type Deeds } from './deeds.js';
 import { openPatrols, type Patrols } from './patrols.js';
@@ -17,6 +18,7 @@ import {
   type PatrolRun,
   DeedRecordedPayload,
   DeedsClosingPayload,
+  CalendarAddedPayload,
   ErrandLeftPayload,
   PatrolId,
   TurnTallyPayload,
@@ -122,7 +124,7 @@ export interface UnseenQuest {
 }
 
 /** Everything the hub keeps, Scouts' Boards (`boards.ts`) and Patrols (`patrols.ts`) included. */
-export interface Store extends Boards, Patrols, Errands, Deeds {
+export interface Store extends Boards, Patrols, Errands, Deeds, Calendar {
   /** Stores an event; false for a duplicate. Throws `BadEvent` for one that can never be stored. */
   appendEvent(event: Envelope): boolean;
   /** Whether the Quest has a finished turn after its latest `deeds.closing`, so a call at Close would have something to read. */
@@ -415,12 +417,14 @@ export function openStore(path: string): Store {
   const boards = openBoards(db);
   const patrols = openPatrols(db);
   const errands = openErrands(db);
+  const calendar = openCalendar(db);
   const deeds = openDeeds(db);
   const forgetNodeTxn = db.transaction((node: string): string[] => {
     const ids = (nodeSessionsStmt.all(node) as { id: string }[]).map((row) => row.id);
     boards.forgetBoards(node);
     patrols.forgetPatrols(node);
     errands.forgetErrands(node);
+    calendar.forgetCalendar(node);
     deeds.forgetDeeds(node);
     forgetCastsStmt.run(node);
     forgetRelayStmt.run(node);
@@ -553,6 +557,9 @@ export function openStore(path: string): Store {
           project: questProject(event.session),
         });
       }
+    } else if (event.type === 'calendar.added') {
+      const added = CalendarAddedPayload.safeParse(event.payload).data;
+      if (added) calendar.recordCalendarAdded({ ...added, node: event.node, session: event.session, ts: event.ts });
     } else if (event.type === 'turn.finished') {
       // Kept as an event even when unreadable, like quest.titled: only the row waits for a good one.
       const turn = TurnFinishedRecord.safeParse(event.payload).data;
@@ -631,6 +638,7 @@ export function openStore(path: string): Store {
     ...boards,
     ...patrols,
     ...errands,
+    ...calendar,
     ...deeds,
     recordPatrolRun(node, patrol, run) {
       return recordPatrolRunTxn(node, patrol, run);

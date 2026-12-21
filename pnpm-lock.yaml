@@ -59,9 +59,18 @@ importers:
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
+      croner:
+        specifier: ^11.0.1
+        version: 11.0.1
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      rrule-temporal:
+        specifier: ^2.3.0
+        version: 2.3.0
+      temporal-polyfill:
+        specifier: ^1.0.8
+        version: 1.0.8
       web-push:
         specifier: ^3.6.7
         version: 3.6.7(supports-color@10.2.2)
@@ -75,6 +84,9 @@ importers:
       '@crystal-bridge/release':
         specifier: workspace:*
         version: link:../../packages/release
+      '@crystal-bridge/schedule':
+        specifier: workspace:*
+        version: link:../../packages/schedule
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
@@ -145,6 +157,9 @@ importers:
       '@crystal-bridge/release':
         specifier: workspace:*
         version: link:../../packages/release
+      '@crystal-bridge/schedule':
+        specifier: workspace:*
+        version: link:../../packages/schedule
       '@sigstore/protobuf-specs':
         specifier: ^0.5.2
         version: 0.5.2
@@ -274,6 +289,25 @@ importers:
       '@sigstore/protobuf-specs':
         specifier: ^0.5.2
         version: 0.5.2
+      '@types/node':
+        specifier: ^22.14.0
+        version: 22.20.5
+
+  packages/schedule:
+    dependencies:
+      '@crystal-bridge/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      croner:
+        specifier: ^11.0.1
+        version: 11.0.1
+      rrule-temporal:
+        specifier: ^2.3.0
+        version: 2.3.0
+      temporal-polyfill:
+        specifier: ^1.0.8
+        version: 1.0.8
+    devDependencies:
       '@types/node':
         specifier: ^22.14.0
         version: 22.20.5

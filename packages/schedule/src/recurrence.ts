@@ -4,7 +4,7 @@ import { RRuleTemporal } from 'rrule-temporal';
 import { Temporal } from 'temporal-polyfill';
 
 /**
- * The recurrence engine Scouts and Patrols share (docs/PATROLS.md, "Keep the watch"). It turns a schedule into the
+ * The recurrence engine Scouts, Patrols and the hub's Calendar share (docs/PATROLS.md, "Keep the watch"). It turns a schedule into the
  * times it gives; the run rules (jitter, catch-up, no overlap, pausing) stay with each scheduler.
  *
  * A `rule` is expanded in wall-clock time and only then placed in its zone, so daylight saving can't drop a run: a time

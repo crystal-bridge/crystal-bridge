@@ -7,7 +7,14 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { ClientMessage, DeedsFrame, ErrandsFrame, MAX_OPEN_ERRANDS, PROTOCOL_VERSION } from '@crystal-bridge/protocol';
+import {
+  type CalendarPage,
+  ClientMessage,
+  DeedsFrame,
+  ErrandsFrame,
+  MAX_OPEN_ERRANDS,
+  PROTOCOL_VERSION,
+} from '@crystal-bridge/protocol';
 import type { Attention, Cast, Envelope, HubAck, HubToClient, NodeCommand } from '@crystal-bridge/protocol';
 import { accessTokens, tailscaleServe } from './auth.js';
 import { createFirstRun, type FirstRun } from './first-run.js';
@@ -1010,6 +1017,89 @@ describe('airship server', () => {
       await listed();
       store.forgetNode('node-a');
       expect((await json(await fetch(`${baseUrl}/api/nodes/node-a/patrols`))).body).toMatchObject({ patrols: [] });
+    });
+  });
+
+  describe('Calendar', () => {
+    const EVENT = '66666666-6666-4666-8666-666666666666';
+    const SESSION = '22222222-2222-4222-8222-222222222222';
+    const HOUR = 60 * 60 * 1000;
+    const DAY = 24 * HOUR;
+    const events = '/api/nodes/node-a/calendar/events';
+    const call = async (method: string, path: string, body?: unknown) => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method,
+        ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      });
+      return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+    };
+    const page = async (from: number, to: number) =>
+      (await call('GET', `/api/nodes/node-a/calendar?from=${from}&to=${to}`)).body as unknown as CalendarPage;
+    const monday = Date.parse('2027-03-01T00:00Z');
+    const focus = {
+      title: 'Focus: lantern',
+      project: '/r/lantern',
+      colour: 'amber',
+      when: { start: '2027-03-01T19:00', timezone: 'UTC', minutes: 120, rule: 'FREQ=WEEKLY' },
+    };
+    const changed = (frame: Record<string, unknown>) => frame.kind === 'calendar-changed' && frame.node === 'node-a';
+
+    it('keeps events by hand: adds, expands, changes one time, saves and deletes, telling every page', async () => {
+      await connectNode('node-a');
+      const client = await connectClient();
+      const made = await call('POST', events, focus);
+      expect(made.status).toBe(201);
+      await client.frames.waitFor(changed);
+      const { id } = made.body.event as { id: string };
+      const starts = async () => (await page(monday, monday + 21 * DAY)).entries.map((entry) => entry.at);
+      expect(await starts()).toEqual(['2027-03-01T19:00', '2027-03-08T19:00', '2027-03-15T19:00']);
+
+      const once = await call('POST', `${events}/${id}/once`, {
+        at: '2027-03-08T19:00',
+        event: { ...focus, when: { start: '2027-03-09T10:00', timezone: 'UTC', minutes: 60 } },
+      });
+      expect(once.status).toBe(200);
+      expect((await starts()).sort()).toEqual(['2027-03-01T19:00', '2027-03-09T10:00', '2027-03-15T19:00']);
+
+      expect((await call('PUT', `${events}/${id}`, { ...focus, title: 'Focus: quarry' })).status).toBe(200);
+      expect((await call('DELETE', `${events}/${id}`)).status).toBe(200);
+      expect((await call('DELETE', `${events}/${id}`)).status).toBe(404);
+      expect((await page(monday, monday + 21 * DAY)).entries).toHaveLength(1);
+    });
+
+    it('says why it refuses an event, a stretch or a Kingdom', async () => {
+      await connectNode('node-a');
+      const bad = await call('POST', events, { ...focus, when: { ...focus.when, rule: 'FREQ=MINUTELY' } });
+      expect(bad.status).toBe(400);
+      expect(bad.body.error).toContain('repeats daily');
+      const never = await call('POST', events, {
+        ...focus,
+        when: { ...focus.when, rule: 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30' },
+      });
+      expect(never.status).toBe(409);
+      expect((await call('POST', '/api/nodes/node-z/calendar/events', focus)).status).toBe(404);
+      expect((await call('GET', `/api/nodes/node-a/calendar?from=0&to=${90 * DAY}`)).status).toBe(400);
+    });
+
+    it('keeps an event a Quest added, saying whose it is', async () => {
+      const node = await connectNode('node-a');
+      send(node.socket, sessionStartedEnvelope(SESSION, 'node-a'));
+      await node.frames.waitFor((frame) => frame.kind === 'ack');
+      const client = await connectClient();
+      send(
+        node.socket,
+        makeEnvelope({
+          session: SESSION,
+          node: 'node-a',
+          seq: 1,
+          type: 'calendar.added',
+          payload: { id: EVENT, title: 'Certificate expires', notes: '', when: { date: '2027-03-02', days: 1 } },
+        }),
+      );
+      await client.frames.waitFor(changed);
+      const { entries, events: listed } = await page(monday, monday + 7 * DAY);
+      expect(entries).toEqual([expect.objectContaining({ event: EVENT, date: '2027-03-02', days: 1 })]);
+      expect(listed).toEqual([expect.objectContaining({ id: EVENT, by: 'quest', session: SESSION })]);
     });
   });
 
