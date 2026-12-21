@@ -236,6 +236,10 @@ function instantOf(wall: Temporal.PlainDateTime, timezone: string): number {
   return wall.toZonedDateTime(timezone, { disambiguation: 'compatible' }).epochMilliseconds;
 }
 
+/** The instant a wall-clock time such as `2026-12-01T09:00` means in a zone the caller knows to exist. */
+export const instantAt = (wall: string, timezone: string): number =>
+  instantOf(Temporal.PlainDateTime.from(wall), timezone);
+
 /** RFC 5545's basic form, `20261201T090000`. */
 function basic(wall: Temporal.PlainDateTime): string {
   const pad = (value: number, width = 2) => String(value).padStart(width, '0');

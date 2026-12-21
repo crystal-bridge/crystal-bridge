@@ -6,6 +6,7 @@ import type {
   ListedPatrolRun,
 } from '@crystal-bridge/protocol';
 import { MAX_CALENDAR_EVENTS, MAX_REPEATING_EVENTS } from '@crystal-bridge/protocol';
+import { type Recurrence, recurrenceOf } from '@crystal-bridge/schedule';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { eventEntries, openCalendar, patrolEntries } from './calendar.js';
@@ -57,18 +58,17 @@ describe('eventEntries', () => {
     expect(eventEntries(day, at('2027-03-01T10:00Z'), at('2027-03-02T10:00Z'))).toHaveLength(1);
   });
 
-  it('stops working repeats out once the page’s time is spent, and gives more on the next read', () => {
-    const daily = event({ start: '2027-03-01T07:01', timezone: 'UTC', minutes: 30, rule: 'FREQ=DAILY' });
-    const page = [at('2027-03-01T00:00Z'), at('2027-03-04T00:00Z')] as const;
-    const spent = { leftMs: 0, partial: false };
-    expect(eventEntries(daily, ...page, spent)).toHaveLength(0);
-    expect(spent.partial).toBe(true);
-    const some = { leftMs: 100, partial: false };
-    expect(eventEntries(daily, ...page, some)).toHaveLength(3);
-    expect(some.leftMs).toBeLessThan(100);
-    const again = { leftMs: 0, partial: false };
-    expect(eventEntries(daily, ...page, again)).toHaveLength(3);
-    expect(again.partial).toBe(false);
+  it('ends one at the time on the clock it was given, on the nights the clocks change too', () => {
+    const night = event({ start: '2027-03-12T22:00', timezone: 'America/Chicago', minutes: 480, rule: 'FREQ=DAILY' });
+    const ends = (from: string, to: string) =>
+      eventEntries(night, at(from), at(to)).map((entry) => [entry.at, new Date(entry.end!).toISOString()]);
+    expect(ends('2027-03-13T12:00Z', '2027-03-15T04:00Z')).toEqual([
+      ['2027-03-13T22:00', '2027-03-14T11:00:00.000Z'],
+      ['2027-03-14T22:00', '2027-03-15T11:00:00.000Z'],
+    ]);
+    const short = event({ start: '2027-03-14T02:30', timezone: 'America/Chicago', minutes: 30 });
+    const [entry] = eventEntries(short, at('2027-03-14T00:00Z'), at('2027-03-15T00:00Z'));
+    expect(entry!.end! - entry!.start!).toBe(30 * 60_000);
   });
 
   it('gives an all-day event its days, whatever the zone, and skips the ones taken out', () => {
@@ -134,6 +134,9 @@ describe('patrolEntries', () => {
     const { entries, frequent } = read([patrol('seven', '0 8-14 * * *')], '2027-03-10', '2027-05-11');
     expect(frequent).toEqual([]);
     expect(entries).toHaveLength(62 * 7);
+    const local = patrol('seven', '');
+    local.manifest!.schedule = { cron: '0 8-14 * * *', timezone: 'America/Chicago' };
+    expect(read([local], '2027-03-10', '2027-05-11').frequent).toEqual([]);
   });
 
   it('lists only days ahead on a page longer than eight days, and leaves out runs and times outside it', () => {
@@ -141,27 +144,61 @@ describe('patrolEntries', () => {
     expect(read([patrol('sweep', '0 9 * * *')], '2027-02-01', '2027-02-08').entries).toHaveLength(0);
   });
 
-  it('works out plain rules, and by the hour or minute ones without a search', () => {
-    expect(read([byRule('FREQ=DAILY;BYHOUR=9,17')], '2027-03-04', '2027-03-06').entries).toHaveLength(4);
-    expect(read([byRule('FREQ=HOURLY;INTERVAL=12')], '2027-03-04', '2027-03-06').entries).toHaveLength(4);
+  it('agrees with the Kingdom’s own library on the rules it works out', () => {
+    for (const rule of [
+      'FREQ=DAILY;BYHOUR=9,17',
+      'RRULE:FREQ=WEEKLY;BYDAY=MO,TH;BYHOUR=7;BYMINUTE=15,45',
+      'FREQ=HOURLY;INTERVAL=7',
+      'FREQ=MINUTELY;INTERVAL=400',
+      'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,-1',
+      'FREQ=DAILY;COUNT=9',
+      'FREQ=WEEKLY;UNTIL=20270318',
+    ]) {
+      // Across a change of clocks, with a day skipped.
+      const schedule = { rule, start: '2027-03-01T02:30', timezone: 'America/Chicago', except: ['2027-03-08'] };
+      const recurrence = recurrenceOf(schedule) as Recurrence;
+      const own: number[] = [];
+      const until = at('2027-03-25T00:00Z');
+      for (let next = recurrence.next(now - 1); next !== undefined && next < until; next = recurrence.next(next))
+        own.push(next);
+      const listed = { id: 'ruled', manifest: { name: 'ruled', schedule, script: { command: ['true'] } } };
+      const { entries } = patrolEntries([listed], () => [], at('2027-03-01T00:00Z'), until, now);
+      expect([rule, entries.map((entry) => entry.start)]).toEqual([rule, own]);
+    }
     expect(read([byRule('FREQ=MINUTELY;INTERVAL=5')], '2027-03-04', '2027-03-06').frequent).toHaveLength(1);
   });
 
-  it('shows just the next run of a rule too slow to work out, without spending the time', () => {
+  it('shows just the next run of a rule it doesn’t work out, without spending the time', () => {
     const days = (count: number) => Array.from({ length: count }, (_, index) => index + 1).join();
     const next = { nextRunAt: at('2027-03-05T09:00Z') };
     const began = performance.now();
     for (const rule of [
-      `RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=${days(12)};BYMONTHDAY=${days(31)};BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=9;BYMINUTE=${days(7)}`,
+      `RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=${days(12)};BYMONTHDAY=${days(31)};BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=9`,
       `FREQ=YEARLY;BYWEEKNO=${days(53)};BYDAY=MO,TU;BYHOUR=9`,
       'FREQ=MINUTELY;BYMONTH=12;BYMONTHDAY=31',
       `FREQ=DAILY;BYHOUR=${days(23)};BYMINUTE=${days(59)}`,
+      `FREQ=WEEKLY;COUNT=1000;BYMONTHDAY=${days(31)}`,
+      'FREQ=DAILY;COUNT=9;BYHOUR=1,2',
       'FREQ=DAILY;FREQ=MINUTELY',
     ])
-      expect(read([byRule(rule, next)]).entries.filter((entry) => !entry.run)).toEqual([
-        expect.objectContaining({ start: next.nextRunAt }),
+      expect([rule, read([byRule(rule, next)]).entries.filter((entry) => !entry.run)]).toEqual([
+        rule,
+        [expect.objectContaining({ start: next.nextRunAt })],
       ]);
     expect(performance.now() - began).toBeLessThan(200);
+  });
+
+  it('leaves out ordinary runs where many fall in a day, and keeps what went wrong and the times to come', () => {
+    const runs = Array.from({ length: 10 }, (_, index): ListedPatrolRun => ({
+      ...run,
+      id: `33333333-3333-4333-8333-33333333333${index}`,
+      startedAt: at('2027-03-02T09:00Z') - index * 60_000,
+      outcome: (['finished', 'skipped', 'failed'] as const)[Math.min(index, 2)]!,
+    })).slice(0, 8);
+    const page = [at('2027-03-01T00:00Z'), at('2027-03-06T00:00Z'), now] as const;
+    const { entries, frequent } = patrolEntries([patrol('sweep', '0 9 * * *')], () => runs, ...page);
+    expect(entries.map((entry) => entry.outcome)).toEqual([...Array<string>(6).fill('failed'), undefined, undefined]);
+    expect(frequent).toHaveLength(1);
   });
 
   it('has no times to come for a Patrol that is stood down or doesn’t load', () => {
@@ -224,6 +261,18 @@ describe('openCalendar', () => {
     const id = '77777777-7777-4777-8777-777777777777';
     expect(calendar.recordCalendarAdded({ ...once, id, node: 'a', session: 's', ts: 1 })).toHaveProperty('refused');
     expect(calendar.recordCalendarAdded({ ...once, id, node: 'b', session: 's', ts: 1 })).toBeUndefined();
+  });
+
+  it('stays quick with a full set of the slowest repeats it takes', () => {
+    const calendar = open();
+    const all = 'BYDAY=MO,TU,WE,TH,FR,SA,SU';
+    const slow = { start: '1970-01-01T09:00', timezone: 'America/Chicago', minutes: 60 };
+    for (const rule of [`FREQ=DAILY;${all}`, 'FREQ=DAILY;COUNT=1000;BYMONTH=2;BYMONTHDAY=29'])
+      for (let i = 0; i < MAX_REPEATING_EVENTS / 2; i++) calendar.addCalendarEvent('a', input({ ...slow, rule }), 1);
+    const began = performance.now();
+    calendar.calendarEvents('a', at('2027-03-01T00:00Z'), at('2027-05-01T00:00Z'));
+    // Measured at 0.4 seconds.
+    expect(performance.now() - began).toBeLessThan(2000);
   });
 
   it('leaves the series whole when what should take a time’s place is refused', () => {

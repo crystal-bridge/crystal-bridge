@@ -19,57 +19,20 @@ export const MAX_EVENTS_PER_TURN = 10;
 export const MAX_CALENDAR_DAYS = 62;
 
 const DAY_MINUTES = 24 * 60;
-const date = z.iso.date({ error: 'write a day like 2026-12-25' });
-const time = z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, {
-  error: 'write a date and time like 2026-12-25T09:00',
-});
-/** The most times a repeat can count to: past this, working out where it has got to takes too long. */
-export const MAX_REPEAT_COUNT = 1000;
-/**
- * The RRULE parts a repeat may use, each with how its value reads and the longest list. The hub works repeats out on the
- * thread that serves everything, and the parts left out (RSCALE, BYWEEKNO, BYYEARDAY and the like) can take seconds.
- */
-const REPEAT_PARTS: Record<string, { value: RegExp; most: number }> = {
-  FREQ: { value: /^(DAILY|WEEKLY|MONTHLY|YEARLY)$/, most: 1 },
-  INTERVAL: { value: /^[1-9]\d{0,2}$/, most: 1 },
-  COUNT: { value: /^[1-9]\d{0,3}$/, most: 1 },
-  UNTIL: { value: /^\d{8}(T\d{6}Z?)?$/, most: 1 },
-  WKST: { value: /^(MO|TU|WE|TH|FR|SA|SU)$/, most: 1 },
-  BYDAY: { value: /^([+-]?[1-9]\d?)?(MO|TU|WE|TH|FR|SA|SU)$/, most: 7 },
-  BYMONTHDAY: { value: /^-?([1-9]|[12]\d|3[01])$/, most: 31 },
-  BYMONTH: { value: /^([1-9]|1[0-2])$/, most: 12 },
-  BYSETPOS: { value: /^-?[1-9]\d?$/, most: 7 },
-};
-
-/** What a repeat has that the Calendar doesn't take, or nothing. Each part comes once: a second would override the first. */
-export function repeatProblem(rule: string): string | undefined {
-  const seen = new Map<string, string>();
-  for (const part of rule.split(';')) {
-    const [key = '', value = '', ...rest] = part.split('=');
-    const known = Object.hasOwn(REPEAT_PARTS, key) ? REPEAT_PARTS[key] : undefined;
-    if (!known)
-      return `a repeat takes RRULE parts such as FREQ=WEEKLY;BYDAY=TU, from ${Object.keys(REPEAT_PARTS).join(', ')}`;
-    if (seen.has(key)) return `a repeat gives ${key} once`;
-    const list = value.split(',');
-    if (rest.length > 0 || list.length > known.most || !list.every((one) => known.value.test(one)))
-      return key === 'FREQ'
-        ? 'an event repeats daily, weekly, monthly or yearly, at its own time of day'
-        : `a repeat can't have ${part}`;
-    seen.set(key, value);
-  }
-  if (!seen.has('FREQ')) return 'a repeat needs FREQ, such as FREQ=WEEKLY';
-  if (Number(seen.get('COUNT') ?? 1) > MAX_REPEAT_COUNT)
-    return `a repeat counts to ${MAX_REPEAT_COUNT} at most; give it an UNTIL date, or no end`;
-  return undefined;
-}
-
+/** From 1900 on: a repeat that counts is followed from its start, a day at a time. */
+const recent = [(text: string) => text >= '1900', { error: 'an event starts in 1900 or later' }] as const;
+const date = z.iso.date({ error: 'write a day like 2026-12-25' }).refine(...recent);
+const time = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, {
+    error: 'write a date and time like 2026-12-25T09:00',
+  })
+  .refine(...recent);
+/** RFC 5545 parts. Which ones a repeat may use is the hub's to say (`repeatOf` in `packages/schedule`), with its reason. */
 const rule = z
   .string()
   .max(300)
-  .superRefine((text, context) => {
-    const problem = repeatProblem(text);
-    if (problem) context.addIssue({ code: 'custom', message: problem });
-  });
+  .regex(/^[A-Z0-9=;,+-]+$/, { error: 'a repeat gives RRULE parts, such as FREQ=WEEKLY;BYDAY=TU' });
 const timezone = z
   .string()
   .min(1)
@@ -90,6 +53,7 @@ export const CalendarWhen = z.union([
   z.strictObject({
     start: time,
     timezone,
+    /** How long, on the clock: 22:00 for 480 minutes ends at 06:00 whatever the clocks do that night. */
     minutes: z
       .number()
       .int()
@@ -182,10 +146,8 @@ export const CalendarPage = z.object({
   entries: z.array(CalendarEntry),
   /** The events those entries came from, for the page to show and edit. */
   events: z.array(CalendarEvent),
-  /** Patrols that set out too often to list each time. */
+  /** Patrols with too many runs in a day to list: their ordinary runs there, or their times to come, are left out. */
   frequent: z.array(z.object({ patrol: PatrolId, title: z.string() })),
-  /** Some repeats aren't worked out yet, to keep the answer quick: reading the same stretch again gives more of them. */
-  partial: z.literal(true).optional(),
 });
 export type CalendarPage = z.infer<typeof CalendarPage>;
 

@@ -95,7 +95,7 @@ import {
   TomeVersion,
 } from '@crystal-bridge/protocol';
 import { type Authenticator, cookieHeader } from './auth.js';
-import { pageBudget, patrolEntries } from './calendar.js';
+import { patrolEntries } from './calendar.js';
 import type { FirstRun } from './first-run.js';
 import type { CheckOutcome } from './cli-release.js';
 import type { LatestRelease } from './hub-release.js';
@@ -1434,21 +1434,18 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
         .send({ error: `from and to are epoch milliseconds, at most ${MAX_CALENDAR_DAYS} days apart` });
     }
     const { from, to } = query.data;
-    const budget = pageBudget();
-    const { entries, events } = store.calendarEvents(node, from, to, budget);
+    const { entries, events } = store.calendarEvents(node, from, to);
     const patrols = patrolEntries(
       store.patrols(node),
       (patrol) => store.patrolRuns(node, patrol, PATROL_RUNS_KEPT) ?? [],
       from,
       to,
       Date.now(),
-      budget,
     );
     return {
       entries: [...entries, ...patrols.entries],
       events,
       frequent: patrols.frequent,
-      ...(budget.partial ? { partial: true as const } : {}),
     } satisfies CalendarPage;
   });
   app.post('/api/nodes/:node/calendar/events', async (request, reply) => {

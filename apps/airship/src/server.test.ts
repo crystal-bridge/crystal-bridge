@@ -1120,7 +1120,7 @@ describe('airship server', () => {
     it('says why it refuses an event, a stretch or a Kingdom', async () => {
       await connectNode('node-a');
       const bad = await call('POST', events, { ...focus, when: { ...focus.when, rule: 'FREQ=MINUTELY' } });
-      expect(bad.status).toBe(400);
+      expect(bad.status).toBe(409);
       expect(bad.body.error).toContain('repeats daily');
       const never = await call('POST', events, {
         ...focus,

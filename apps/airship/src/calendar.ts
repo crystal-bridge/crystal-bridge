@@ -13,20 +13,26 @@ import {
   MAX_CALENDAR_DAYS,
   MAX_CALENDAR_EVENTS,
   MAX_REPEATING_EVENTS,
-  repeatProblem,
   type Schedule,
 } from '@crystal-bridge/protocol';
-import { recurrenceOf } from '@crystal-bridge/schedule';
+import {
+  dayNumber,
+  dayText,
+  firstDay,
+  instantAt,
+  recurrenceOf,
+  type Repeat,
+  repeatDays,
+  repeatOf,
+} from '@crystal-bridge/schedule';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A Patrol that sets out this many times within a day is named in `frequent`, and its times aren't listed. */
+/** A Patrol that sets out this many times within a day has the time it does so left off the page. */
 const FREQUENT = 8;
-/** The most times one item puts on a page: a Patrol just short of frequent, over the longest page, with room. */
+/** Short of a whole day, which has an hour less when the clocks go forward. */
+const WITHIN_MS = 22 * 60 * 60 * 1000;
+/** The most times one Patrol puts on a page: just short of frequent, over the longest page, with room. */
 const MAX_TIMES = FREQUENT * (MAX_CALENDAR_DAYS + 2);
-/** How many expansions are kept: a few months' pages for a few hundred repeating items. */
-const CACHE_MAX = 2000;
-/** How long one page may spend working out repeats. The hub does this on the thread that serves everything else. */
-const PAGE_MS = 200;
 
 /** Why an event wasn't saved, for the caller to say. */
 export type CalendarRefusal = { refused: string };
@@ -54,7 +60,7 @@ export interface Calendar {
   ): { ok: true } | CalendarRefusal | undefined;
   deleteCalendarEvent(node: string, id: string): boolean;
   /** What a Kingdom's events put on the Calendar from `from` until `to`, and those events. */
-  calendarEvents(node: string, from: number, to: number, budget?: PageBudget): Pick<CalendarPage, 'entries' | 'events'>;
+  calendarEvents(node: string, from: number, to: number): Pick<CalendarPage, 'entries' | 'events'>;
   /** Part of the store's `forgetNode`. */
   forgetCalendar(node: string): void;
 }
@@ -87,137 +93,160 @@ function toEvent(row: Row): CalendarEvent {
   };
 }
 
-/** The schedule whose times are an event's starts. All-day ones are worked out in UTC, where a day is always a day. */
-function scheduleOf(when: CalendarWhen): Schedule {
-  const start = 'date' in when ? `${when.date}T00:00` : when.start;
-  const timezone = 'date' in when ? 'UTC' : when.timezone;
-  if (!when.rule) return { once: start, timezone };
-  return { rule: when.rule, start, timezone, ...(when.except ? { except: when.except } : {}) };
+/** An event's repeat with the day it starts, or why it can't be followed. */
+function seriesOf(when: CalendarWhen): { repeat: Repeat; start: number; skipped: Set<number> } | string {
+  const start = dayNumber('date' in when ? when.date : when.start.slice(0, 10));
+  if (start === undefined) return `${'date' in when ? when.date : when.start} is no day`;
+  // Every time of an event is at its one time of day, so the day says which; an `except` for another time is no time.
+  const skipped = (when.except ?? []).filter((one) => 'date' in when || one.slice(10) === when.start.slice(10));
+  const repeat = repeatOf(when.rule ?? 'FREQ=DAILY;COUNT=1');
+  if (typeof repeat === 'string') return repeat;
+  return { repeat, start, skipped: new Set(skipped.map((one) => dayNumber(one.slice(0, 10))!)) };
 }
 
-const lengthOf = (when: CalendarWhen): number => ('date' in when ? when.days * DAY_MS : when.minutes * 60_000);
-
-/** What a page has left to spend on working out repeats, shared by everything on it. */
-export interface PageBudget {
-  leftMs: number;
-  /** Something was left out for want of time. */
-  partial: boolean;
+/** The days an event starts on from `from` until `to`. */
+function startDays(when: CalendarWhen, from: number, to: number): number[] {
+  const series = seriesOf(when);
+  if (typeof series === 'string') return [];
+  return repeatDays(series.repeat, series.start, from, to).filter((day) => !series.skipped.has(day));
 }
-export const pageBudget = (): PageBudget => ({ leftMs: PAGE_MS, partial: false });
 
-const cache = new Map<string, number[]>();
+/** Why an event is never on, or nothing for one that is. */
+function neverFalls(when: CalendarWhen): string | undefined {
+  const series = seriesOf(when);
+  if (typeof series === 'string') return series;
+  if (firstDay(series.repeat, series.start, series.skipped) !== undefined) return undefined;
+  return 'that repeat never comes round, or not for decades';
+}
 
-/**
- * A schedule's times from `from` until `to`, at most `max`; none for one that can't be worked out. Kept, as a page is
- * read again whenever anything on it changes and the same rule over the same days always gives the same times. With the
- * budget spent, only the ones already kept are given, so each read of a crowded page gets further.
- */
-export function timesBetween(
-  schedule: Schedule,
-  from: number,
-  to: number,
-  max = MAX_TIMES,
-  budget?: PageBudget,
-): number[] {
+/** The day in UTC a time falls on, counted as `dayNumber` does. */
+const dayOf = (time: number) => Math.floor(time / DAY_MS);
+
+/** What one event puts on the Calendar from `from` until `to`, an event under way at `from` included. */
+export function eventEntries(event: CalendarEvent, from: number, to: number): CalendarEntry[] {
+  const { when } = event;
+  const shared = {
+    source: 'events',
+    title: event.title,
+    ...(event.colour ? { colour: event.colour } : {}),
+    ...(event.project ? { project: event.project } : {}),
+    event: event.id,
+  };
+  // A day either side, as a zone's days start up to 14 hours from UTC's.
+  const [first, last] = [dayOf(from) - 1, dayOf(to) + 2];
+  if ('date' in when)
+    // The reader's own days, so what's on the days about the page is given too.
+    return startDays(when, first - when.days + 1, last).map((day) => {
+      const at = dayText(day);
+      return { ...shared, key: `event:${event.id}:${at}`, at, date: at, days: when.days };
+    });
+  const clock = when.start.slice(10);
+  const length = when.minutes * 60_000;
+  return startDays(when, first - Math.ceil(length / DAY_MS), last).flatMap((day) => {
+    // `at` is the time the rule gives, even on the day daylight saving skips it and it's an hour later.
+    const at = `${dayText(day)}${clock}`;
+    const start = instantAt(at, when.timezone);
+    const ends = new Date(Date.parse(`${at}Z`) + length).toISOString().slice(0, 16);
+    // A short one the clocks skip would end before it starts.
+    const wallEnd = instantAt(ends, when.timezone);
+    const end = wallEnd > start ? wallEnd : start + length;
+    if (start >= to || end <= from) return [];
+    return [{ ...shared, key: `event:${event.id}:${at}`, at, start, end }];
+  });
+}
+
+/** Which of some times, in order, are among so many within a day as makes a Patrol frequent. */
+function crowded(times: readonly number[]): Set<number> {
+  const found = new Set<number>();
+  times.forEach((time, index) => {
+    const last = times[index + FREQUENT - 1];
+    if (last !== undefined && last - time < WITHIN_MS)
+      for (const one of times.slice(index, index + FREQUENT)) found.add(one);
+  });
+  return found;
+}
+
+/** A cron's or a single time's times from `from` until `to`. */
+function cronTimes(schedule: Schedule, from: number, to: number): number[] {
   const times: number[] = [];
-  // Worked out faster than it's looked up, and a full Calendar has enough of these to push everything else out.
-  const kept = !('once' in schedule);
-  const key = kept ? JSON.stringify([schedule, from, to, max]) : '';
-  if (kept) {
-    const known = cache.get(key);
-    if (known) return known;
-    if (budget && budget.leftMs <= 0) {
-      budget.partial = true;
-      return times;
-    }
-  }
-  const began = performance.now();
-  try {
-    const recurrence = recurrenceOf(schedule);
-    let after = from - 1;
-    while (typeof recurrence !== 'string' && times.length < max) {
-      const next = recurrence.next(after);
-      if (next === undefined || next >= to) break;
-      times.push(next);
-      after = next;
-    }
-  } catch {
-    // A rule too rare to find its next time: it has none here.
-  }
-  if (budget) budget.leftMs -= performance.now() - began;
-  if (kept) {
-    // The oldest goes, so one crowded Calendar doesn't empty it for the rest.
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-    cache.set(key, times);
+  const recurrence = recurrenceOf(schedule);
+  let after = from - 1;
+  while (typeof recurrence !== 'string' && times.length < MAX_TIMES) {
+    const next = recurrence.next(after);
+    if (next === undefined || next >= to) break;
+    times.push(next);
+    after = next;
   }
   return times;
 }
 
-const dayFormats = new Map<string, Intl.DateTimeFormat>();
-/** The day a time falls on in a zone, `2026-12-21`. */
-function dayAt(time: number, timezone: string): string {
-  let format = dayFormats.get(timezone);
-  if (!format) {
-    // Swedish writes ISO's order.
-    format = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, dateStyle: 'short' });
-    dayFormats.set(timezone, format);
-  }
-  return format.format(time);
-}
-
-/** What one event puts on the Calendar from `from` until `to`, an event under way at `from` included. */
-export function eventEntries(event: CalendarEvent, from: number, to: number, budget?: PageBudget): CalendarEntry[] {
-  const { when } = event;
-  const length = lengthOf(when);
-  const allDay = 'date' in when;
-  // An all-day event is worked out in UTC but means the reader's days, up to 14 hours either side.
-  const slack = allDay ? DAY_MS : 0;
-  const times = timesBetween(scheduleOf(when), from - length - slack + 1, to + slack, MAX_TIMES, budget);
-  return times.map((time): CalendarEntry => {
-    // Every time is at the event's own time of day, and `at` says so even on the day daylight saving skips it and it's
-    // an hour later: that's the time the rule gives, and the one `except` takes out.
-    const at = allDay ? dayAt(time, 'UTC') : `${dayAt(time, when.timezone)}${when.start.slice(10)}`;
-    return {
-      key: `event:${event.id}:${at}`,
-      source: 'events',
-      title: event.title,
-      ...(event.colour ? { colour: event.colour } : {}),
-      ...(event.project ? { project: event.project } : {}),
-      event: event.id,
-      at,
-      ...(allDay ? { date: at, days: when.days } : { start: time, end: time + length }),
-    };
-  });
-}
-
 /**
- * Whether the hub may work a Patrol's times out itself. Its Kingdom takes richer rules than an event may have, some slow
- * enough to stall the hub for everyone, so for those only the next run the Kingdom names is shown.
+ * A Patrol's times from `from` until `to`, or nothing for a rule the hub doesn't work out. A Patrol takes any RRULE, and
+ * its Kingdom has a library for them, but some are slow enough there to stall the hub for everyone.
  */
-function workable(schedule: Schedule): boolean {
-  if (!('rule' in schedule)) return true;
-  const parts = schedule.rule
+function patrolTimes(schedule: Schedule, from: number, to: number): number[] | undefined {
+  if (!('rule' in schedule)) return cronTimes(schedule, from, to);
+  const { timezone } = schedule;
+  const clocks: Record<string, number[]> = {};
+  const rest = schedule.rule
     .trim()
     .replace(/^RRULE:/i, '')
     .toUpperCase()
     .split(';')
-    .filter(Boolean);
-  const plain = parts.map((part) => part.replace(/^FREQ=(HOURLY|MINUTELY)$/, 'FREQ=DAILY'));
-  // Every so many hours or minutes is cheap on its own, and not when it has to search for the ones it may run in.
-  if (plain.join() !== parts.join())
-    return !parts.some((part) => part.startsWith('BY')) && !repeatProblem(plain.join(';'));
-  let perDay = 1;
-  const days = parts.filter((part) => {
-    const time = /^(BYHOUR|BYMINUTE)=([\d,]+)$/.exec(part);
-    if (time) perDay *= time[2]!.split(',').length;
-    return !time;
-  });
-  return perDay <= 24 && !repeatProblem(days.join(';'));
+    .filter((part) => {
+      const [, key, list] = /^(BYHOUR|BYMINUTE)=(\d{1,2}(?:,\d{1,2})*)$/.exec(part) ?? [];
+      if (key && list && !clocks[key]) clocks[key] = [...new Set(list.split(',').map(Number))];
+      return part !== '' && !(key && list);
+    });
+  // Every so many hours or minutes from the start, which is every one of them when that's many a day.
+  const step = /^FREQ=(HOURLY|MINUTELY)$/.exec(rest[0] ?? '');
+  const every = /^INTERVAL=([1-9]\d{0,4})$/.exec(rest[1] ?? 'INTERVAL=1');
+  const start = Date.parse(`${schedule.start.slice(0, 16)}Z`);
+  if (Number.isNaN(start) || !zoneKnown(timezone)) return undefined;
+  const instants = (walls: number[]) =>
+    [...new Set(walls.map((wall) => instantAt(new Date(wall).toISOString().slice(0, 16), timezone)))]
+      .sort((a, b) => a - b)
+      .filter((time) => time >= from && time < to);
+  const skips = new Set(schedule.except ?? []);
+  const kept = (wall: number) => {
+    const text = new Date(wall).toISOString();
+    return !skips.has(text.slice(0, 10)) && !skips.has(text.slice(0, 16)) && !skips.has(text.slice(0, 19));
+  };
+  if (step && every && rest.length <= 2 && Object.keys(clocks).length === 0) {
+    const ms = Number(every[1]) * (step[1] === 'HOURLY' ? 60 : 1) * 60_000;
+    const walls: number[] = [];
+    let wall = start + Math.max(0, Math.floor((from - DAY_MS - start) / ms)) * ms;
+    for (; wall < to + DAY_MS && walls.length < MAX_TIMES; wall += ms) if (kept(wall)) walls.push(wall);
+    return instants(walls);
+  }
+  const repeat = repeatOf(rest.join(';'));
+  const day = dayNumber(schedule.start.slice(0, 10));
+  if (typeof repeat === 'string' || day === undefined) return undefined;
+  const hours = clocks.BYHOUR ?? [new Date(start).getUTCHours()];
+  const minutes = clocks.BYMINUTE ?? [new Date(start).getUTCMinutes()];
+  const several = hours.length * minutes.length;
+  // Counting or picking among several times a day isn't counting days; and more than an hourly few is a lot to list.
+  if (several > 1 && (repeat.count !== undefined || repeat.positions)) return undefined;
+  if (several > 24 || hours.some((hour) => hour > 23) || minutes.some((minute) => minute > 59)) return undefined;
+  return instants(
+    repeatDays(repeat, day, dayOf(from) - 1, dayOf(to) + 2)
+      .flatMap((one) => hours.flatMap((hour) => minutes.map((minute) => one * DAY_MS + (hour * 60 + minute) * 60_000)))
+      .filter((wall) => wall >= start && kept(wall)),
+  );
+}
+
+function zoneKnown(timezone: string): boolean {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: timezone }));
+  } catch {
+    return false;
+  }
 }
 
 /**
  * What a Kingdom's Patrols put on the Calendar: the runs the hub still has, and the times each will set out from now.
- * One that sets out many times a day is named in `frequent` instead.
+ * Where one sets out many times in a day, its times to come and its ordinary runs would bury the rest, so they're left
+ * out and `frequent` names it.
  */
 export function patrolEntries(
   patrols: readonly ListedPatrol[],
@@ -225,7 +254,6 @@ export function patrolEntries(
   from: number,
   to: number,
   now: number,
-  budget?: PageBudget,
 ): Pick<CalendarPage, 'entries' | 'frequent'> {
   const entries: CalendarEntry[] = [];
   const frequent: CalendarPage['frequent'] = [];
@@ -233,8 +261,10 @@ export function patrolEntries(
     const title = patrol.manifest?.name ?? patrol.id;
     const project = patrol.manifest?.quest?.project;
     const shared = { source: 'patrols', title, ...(project ? { project } : {}), patrol: patrol.id };
-    for (const run of runsOf(patrol.id)) {
-      if (run.startedAt < from || run.startedAt >= to) continue;
+    const runs = runsOf(patrol.id).filter((run) => run.startedAt >= from && run.startedAt < to);
+    const buried = crowded(runs.map((run) => run.startedAt).sort((a, b) => a - b));
+    for (const run of runs) {
+      if (buried.has(run.startedAt) && (run.outcome === 'finished' || run.outcome === 'skipped')) continue;
       entries.push({
         ...shared,
         key: `run:${run.id}`,
@@ -244,26 +274,17 @@ export function patrolEntries(
         ...(run.session ? { session: run.session } : {}),
       });
     }
-    if (!patrol.manifest || patrol.paused || to <= now) continue;
-    const { schedule } = patrol.manifest;
-    let times: number[];
-    if (workable(schedule)) {
-      // From the start of the day rather than now, so a page read all day is worked out once.
-      const ahead = Math.max(from, now - (now % DAY_MS));
-      const often = (some: number[]) => some.some((time, index) => some[index + FREQUENT - 1]! - time < DAY_MS);
-      // A few first: one every minute shows itself at once, and all its times would take a second.
-      times = timesBetween(schedule, ahead, to, FREQUENT, budget);
-      if (times.length === FREQUENT && !often(times)) times = timesBetween(schedule, ahead, to, MAX_TIMES, budget);
-      if (often(times)) {
-        frequent.push({ patrol: patrol.id, title });
-        continue;
-      }
-    } else {
+    let times: number[] = [];
+    if (patrol.manifest && !patrol.paused && to > now) {
       const next = patrol.nextRunAt;
-      times = next !== undefined && next >= from && next < to ? [next] : [];
+      times =
+        patrolTimes(patrol.manifest.schedule, Math.max(from, now), to) ??
+        (next !== undefined && next >= Math.max(from, now) && next < to ? [next] : []);
     }
-    for (const time of times)
-      if (time >= now) entries.push({ ...shared, key: `patrol:${patrol.id}:${time}`, start: time });
+    const often = crowded(times).size > 0;
+    if (often || buried.size > 0) frequent.push({ patrol: patrol.id, title });
+    if (often) continue;
+    for (const time of times) entries.push({ ...shared, key: `patrol:${patrol.id}:${time}`, start: time });
   }
   return { entries, frequent };
 }
@@ -297,8 +318,7 @@ export function openCalendar(db: Database.Database): Calendar {
       return `a Calendar keeps at most ${MAX_CALENDAR_EVENTS} events; delete some first`;
     if (event.when.rule && repeating >= MAX_REPEATING_EVENTS)
       return `a Calendar keeps at most ${MAX_REPEATING_EVENTS} repeating events; delete some first`;
-    const recurrence = recurrenceOf(scheduleOf(event.when));
-    return typeof recurrence === 'string' ? recurrence.replace(/^schedule: /, '') : undefined;
+    return neverFalls(event.when);
   };
   const values = (node: string, id: string, event: CalendarEventInput, now: number) => ({
     node,
@@ -325,15 +345,16 @@ export function openCalendar(db: Database.Database): Calendar {
     if (!event) return undefined;
     const { when } = event;
     if (!when.rule) return { refused: 'that event doesn’t repeat' };
-    // Two days either side of it cover any zone. A page left open can ask for a time that has since been changed.
-    const near = Date.parse(`${change.at.slice(0, 10)}T00:00Z`);
-    if (!eventEntries(event, near - 2 * DAY_MS, near + 3 * DAY_MS).some((entry) => entry.at === change.at))
+    // A page left open can ask for a time that has since been changed.
+    const day = dayNumber(change.at.slice(0, 10))!;
+    const falls = startDays(when, day, day + 1).length > 0;
+    if (!falls || change.at.slice(10) !== ('date' in when ? '' : when.start.slice(10)))
       return { refused: 'the event is no longer at that time' };
     const except = [...new Set([...(when.except ?? []), change.at])];
     if (except.length > 366) return { refused: 'too many of its times are skipped; end it and start a new one' };
     const left = { ...event, when: { ...when, except } as CalendarWhen };
     // Its last time gone, the series has nothing left to show.
-    if (typeof recurrenceOf(scheduleOf(left.when)) === 'string') remove.run(node, id);
+    if (neverFalls(left.when)) remove.run(node, id);
     else update.run(values(node, id, left, now));
     if (!change.event) return { ok: true as const };
     const added = add(node, change.event, now);
@@ -366,11 +387,11 @@ export function openCalendar(db: Database.Database): Calendar {
       }
     },
     deleteCalendarEvent: (node, id) => remove.run(node, id).changes > 0,
-    calendarEvents(node, from, to, budget) {
+    calendarEvents(node, from, to) {
       const entries: CalendarEntry[] = [];
       const events: CalendarEvent[] = [];
       for (const event of (list.all(node) as Row[]).map(toEvent)) {
-        const own = eventEntries(event, from, to, budget);
+        const own = eventEntries(event, from, to);
         if (own.length === 0) continue;
         entries.push(...own);
         events.push(event);
