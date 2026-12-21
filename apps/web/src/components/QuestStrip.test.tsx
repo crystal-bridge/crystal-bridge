@@ -58,7 +58,7 @@ describe('QuestStrip', () => {
 
   it('opens the Watchtower, and marks it when a Patrol wants a look', () => {
     const onWatchtower = vi.fn();
-    renderStrip({ current: 'watchtower', onWatchtower, watchtowerAlert: '1 needs a look' });
+    renderStrip({ current: 'watchtower', onWatchtower, watchtowerAlert: { text: '1 needs a look', waiting: false } });
     const tab = screen.getByRole('tab', { name: 'Watchtower, 1 needs a look', selected: true });
     expect(tab.querySelector('[data-warn]')).not.toBeNull();
     fireEvent.click(tab);

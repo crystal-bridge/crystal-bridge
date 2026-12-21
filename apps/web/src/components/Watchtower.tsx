@@ -406,6 +406,13 @@ export function Watchtower({
     setSeeded(null);
   };
   // Hidden until there's a Patrol, as Boards are until there's a Scout, unless one can be made here.
+  if (page && !state.loaded)
+    return (
+      <section aria-label={w('watchtower')} className="space-y-2 px-3">
+        <h2 className="cb-display text-2xl leading-none">{w('watchtower')}</h2>
+        <p role="status" className="text-sm text-neutral-500">{`Waiting for the hub’s list of ${w('patrols')}…`}</p>
+      </section>
+    );
   if (!state.loaded || (state.patrols.length === 0 && !canEdit && !page)) return null;
   const shown = state.patrols.find((patrol) => patrol.id === open);
   const edited = editing === NEW ? undefined : state.patrols.find((patrol) => patrol.id === editing);
@@ -432,7 +439,7 @@ export function Watchtower({
       </div>
       <div className="space-y-3 px-3">
         {state.patrols.length === 0 && !formOpen && (
-          <p className="text-sm text-neutral-500">{`No ${w('patrols')} yet: they run a ${w('quest')} on a schedule.`}</p>
+          <p className="text-sm text-neutral-500">{`No ${w('patrols')} yet: they run a ${w('quest')} or a script on a schedule.`}</p>
         )}
         {state.patrols.length > 0 && (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3">
@@ -451,6 +458,13 @@ export function Watchtower({
               />
             ))}
           </ul>
+        )}
+        {page && !canEdit && (
+          <p className="text-xs text-neutral-500">
+            {state.editable
+              ? `Make and change ${w('patrols')} on a wider screen.`
+              : `This ${w('kingdom')} takes new ${w('patrols')} only as files in its patrols folder.`}
+          </p>
         )}
         {formOpen && (
           <PatrolForm

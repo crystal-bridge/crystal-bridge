@@ -45,14 +45,19 @@ describe('patrolsAlert', () => {
   });
 
   it('counts the Patrols that are stood down, failing, broken or waiting on you', () => {
-    expect(patrolsAlert(state([patrol({ failures: 1 })]))).toBe('1 needs a look');
+    expect(patrolsAlert(state([patrol({ failures: 1 })]))).toEqual({
+      text: '1 needs a look',
+      waiting: false,
+    });
+    // The last good patrol.json still runs, but the edit isn't in effect.
+    expect(patrolsAlert(state([patrol({ error: 'quest.mode: not a mode' })]))?.text).toBe('1 needs a look');
     expect(
       patrolsAlert(
         state([patrol(), { id: 'broken', error: 'no' }, patrol({ id: 'down', paused: 'paused by hand' })], {
           sweep: [run({ outcome: 'needs-you' })],
         }),
       ),
-    ).toBe('3 need a look');
+    ).toEqual({ text: '3 need a look', waiting: true });
   });
 });
 

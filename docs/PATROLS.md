@@ -150,8 +150,9 @@ a Quest's run says its Quest can be carried on.
 ## The Watchtower
 
 A Kingdom that has Patrols, or takes them from the app, gets a **Watchtower tab**: a tower icon pinned beside its Castle
-and Library tabs, with its name in a tooltip. An amber dot says a Patrol wants a look: it's failing, stood down, waiting
-on you, or its `patrol.json` doesn't load. The page's address names the Kingdom, so a reload comes back to it.
+and Library tabs, with its name in a tooltip. A dot says a Patrol wants a look: blue
+when one is waiting on you, amber when one is failing, stood down, or has a `patrol.json` that doesn't load. The page's
+address names the Kingdom, so a reload comes back to it.
 
 ## Edit from the app
 

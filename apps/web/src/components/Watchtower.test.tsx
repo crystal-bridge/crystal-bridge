@@ -167,6 +167,11 @@ describe('Watchtower', () => {
     expect(screen.getByText(/No Patrols yet/)).toBeTruthy();
   });
 
+  it('says it’s waiting on its own page until the list arrives', () => {
+    render(<Watchtower state={{ ...state([]), loaded: false }} now={NOW} page />);
+    expect(screen.getByRole('status').textContent).toContain('Waiting for the hub');
+  });
+
   it('brings a Patrol’s runs into view when they open, since they open below every card', () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;

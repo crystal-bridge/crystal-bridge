@@ -18,10 +18,8 @@ import {
   type Envelope,
   type ErrandState,
   type ExternalSession,
-  type PatrolManifest,
   type PermissionMode,
   type Project,
-  type Schedule,
   type SelfUpdate,
 } from '@crystal-bridge/protocol';
 import {
@@ -353,9 +351,9 @@ export function App({ hub }: { hub: HubClient }) {
   const deeds = useDeeds(hub, active ?? undefined, deedsProject);
   const errandsPerQuest = useMemo(() => errandsBySession(errands.errands), [errands.errands]);
   const errandCounts = useErrandCounts(hub);
-  // "Patrol this" on a Board: the draft the Watchtower opens New Patrol from.
   // A script run asked for from the Deeds feed: the Watchtower opens that Patrol's runs and scrolls to it.
   const [patrolFocus, setPatrolFocus] = useState<{ node: string; patrol: string; run: string } | null>(null);
+  // "Patrol this" on a Board: the draft the Watchtower opens New Patrol from.
   const [patrolSeed, setPatrolSeed] = useState<{ node: string; seed: PatrolSeed } | null>(null);
   const dropPatrolSeed = useCallback(() => setPatrolSeed(null), []);
   // Where you are now, so an answer that arrives after you've left can tell.
@@ -1237,6 +1235,10 @@ export function App({ hub }: { hub: HubClient }) {
       )
     : [];
   const view = page === 'airship' ? 'airship' : shown ? 'quest' : page;
+  // One visit's worth: kept, it would open those runs again on Back, and over a Board's draft.
+  useEffect(() => {
+    if (view !== 'watchtower') setPatrolFocus(null);
+  }, [view]);
   const libraryPath = libraryAt?.node === active ? libraryAt.path : undefined;
   const pinnedBoards = active ? boardTabs(scouts, prefs.unpinned?.[active] ?? [], prefs.boardOrder?.[active]) : [];
 
@@ -1497,7 +1499,7 @@ export function App({ hub }: { hub: HubClient }) {
               }
               // As with the Library, kept while it shows.
               onWatchtower={
-                view === 'watchtower' || (patrols.loaded && (patrols.patrols.length > 0 || patrols.editable))
+                view === 'watchtower' || (patrols.loaded && (patrols.patrols.length > 0 || (patrols.editable && wide)))
                   ? () => {
                       setPatrolFocus(null);
                       setSelected(null);
@@ -1733,30 +1735,37 @@ export function App({ hub }: { hub: HubClient }) {
                 onPath={(path) => setLibraryAt({ node: kingdom.id, path })}
               />
             ) : view === 'watchtower' ? (
-              <div className="min-h-0 flex-1 overflow-y-auto py-4">
-                <Watchtower
-                  key={kingdom.id}
-                  page
-                  state={patrols}
-                  now={now}
-                  onOpenQuest={openQuest}
-                  focus={patrolFocus?.node === kingdom.id ? patrolFocus : undefined}
-                  // The phone shows Patrols read-only: its actions need their own design there.
-                  {...(wide
-                    ? {
-                        onRun: (patrol: string) => runPatrolNow(kingdom.id, patrol),
-                        onChange: (patrol: string, op: 'pause' | 'resume' | 'delete') =>
-                          changePatrol(kingdom.id, patrol, op),
-                        onSave: (patrol: string, manifest: PatrolManifest) => savePatrol(kingdom.id, patrol, manifest),
-                        onPreview: (schedule: Schedule, signal: AbortSignal) =>
-                          previewPatrol(kingdom.id, schedule, signal),
-                        seed: patrolSeed?.node === kingdom.id ? patrolSeed.seed : undefined,
-                        onSeedUsed: dropPatrolSeed,
-                      }
-                    : {})}
-                  projects={kingdomProjects}
-                  engines={engineLists.find((row) => row.node === kingdom.id)?.engines}
-                />
+              <div className="h-full overflow-y-auto py-4">
+                {/* Hidden rather than unmounted on a narrow screen, so a half-written form survives a turned tablet. */}
+                <div className="hidden md:block">
+                  <Watchtower
+                    key={kingdom.id}
+                    page
+                    state={patrols}
+                    now={now}
+                    onRun={(patrol) => runPatrolNow(kingdom.id, patrol)}
+                    onChange={(patrol, op) => changePatrol(kingdom.id, patrol, op)}
+                    onSave={(patrol, manifest) => savePatrol(kingdom.id, patrol, manifest)}
+                    onPreview={(schedule, signal) => previewPatrol(kingdom.id, schedule, signal)}
+                    onOpenQuest={openQuest}
+                    seed={patrolSeed?.node === kingdom.id ? patrolSeed.seed : undefined}
+                    onSeedUsed={dropPatrolSeed}
+                    projects={kingdomProjects}
+                    engines={engineLists.find((row) => row.node === kingdom.id)?.engines}
+                    focus={patrolFocus?.node === kingdom.id ? patrolFocus : undefined}
+                  />
+                </div>
+                {/* The phone shows Patrols read-only: its actions need their own design there. */}
+                <div className="md:hidden">
+                  <Watchtower
+                    key={kingdom.id}
+                    page
+                    state={patrols}
+                    now={now}
+                    onOpenQuest={openQuest}
+                    focus={patrolFocus?.node === kingdom.id ? patrolFocus : undefined}
+                  />
+                </div>
               </div>
             ) : view === 'new' ? (
               <NewSession

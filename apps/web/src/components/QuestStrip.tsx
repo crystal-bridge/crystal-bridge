@@ -3,6 +3,7 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import type { KingdomLook } from '../appearance.js';
 import type { BoardTab } from '../boards.js';
 import { type HeroManifest, type HeroState, LeaderContext } from '../heroes.js';
+import { type PatrolsAlert, WATCHTOWER_TONE } from '../patrols.js';
 import { projectName, questTitle } from '../quests.js';
 import { reorderHandlers } from '../tabOrder.js';
 import { keyHint } from '../hotkeys.js';
@@ -32,8 +33,8 @@ export interface QuestStripProps {
   onLibrary?: (() => void) | undefined;
   /** Opens the Kingdom's Watchtower; without it (a Kingdom with no Patrols that can't take any), no tab. */
   onWatchtower?: (() => void) | undefined;
-  /** What its Patrols want a look at, for the tab's amber dot and tooltip. */
-  watchtowerAlert?: string | undefined;
+  /** What its Patrols want a look at, for the tab's dot and tooltip. */
+  watchtowerAlert?: PatrolsAlert | undefined;
   onSelect: (id: string) => void;
   /** Takes a Quest's tab away on this device; it comes back when the Quest has new activity. */
   onPutAway: (id: string) => void;
@@ -62,7 +63,7 @@ const OFF =
   'border-transparent text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100';
 
 /**
- * The Kingdom's tab strip: its Castle (home), one tab per active Quest, and New Quest. Each Quest tab shows its party
+ * The Kingdom's tab strip: its pinned pages (Castle, Library, Watchtower and Boards), one tab per active Quest, and New Quest. Each Quest tab shows its party
  * leader (docs/THEME.md) when the Heroes are loaded, or a status dot, and the project under its title.
  */
 export function QuestStrip({
@@ -99,11 +100,22 @@ export function QuestStrip({
       className="flex items-end gap-1 overflow-x-auto border-b border-neutral-300 bg-neutral-100 px-3 pt-1.5 dark:border-neutral-700 dark:bg-neutral-900"
     >
       {/* The Kingdom's own pages, icon only like a browser's pinned tabs. */}
-      <PageTab name={castleName} selected={current === 'castle' && currentBoard === undefined} onOpen={onCastle}>
+      <PageTab
+        name={castleName}
+        about={hint('castle')}
+        selected={current === 'castle' && currentBoard === undefined}
+        onOpen={onCastle}
+      >
         <KingdomIcon icon={look?.icon ?? ''} colour={look?.colour ?? '#6b7280'} size={20} />
       </PageTab>
       {onLibrary && (
-        <PageTab name={w('library')} selected={current === 'library'} onOpen={onLibrary} bar={LIBRARY_TONE.bar}>
+        <PageTab
+          name={w('library')}
+          about={plainWord('library')}
+          selected={current === 'library'}
+          onOpen={onLibrary}
+          bar={LIBRARY_TONE.bar}
+        >
           <span aria-hidden="true" className={LIBRARY_TONE.text}>
             <Icon name="library" size={18} />
           </span>
@@ -115,10 +127,10 @@ export function QuestStrip({
           about={plainWord('watchtower')}
           selected={current === 'watchtower'}
           onOpen={onWatchtower}
-          bar="bg-emerald-500"
+          bar={WATCHTOWER_TONE.bar}
           alert={watchtowerAlert}
         >
-          <span aria-hidden="true" className="text-emerald-700 dark:text-emerald-400">
+          <span aria-hidden="true" className={WATCHTOWER_TONE.text}>
             <Icon name="errandPatrol" size={18} />
           </span>
         </PageTab>
@@ -286,22 +298,28 @@ function PageTab({
   onOpen: () => void;
   /** The page's colour, underlining its tab while it shows. */
   bar?: string;
-  alert?: string | undefined;
+  alert?: PatrolsAlert | undefined;
   children: ReactNode;
 }) {
   return (
     // Fixed to the screen, as the strip scrolls sideways, and under the tab so it never covers the next icon.
-    <Tip text={[name, about, alert].filter(Boolean).join(' · ')} beside="under">
+    <Tip text={[name, about, alert?.text].filter(Boolean).join(' · ')} beside="under">
       <button
         type="button"
         role="tab"
         aria-selected={selected}
-        aria-label={alert ? `${name}, ${alert}` : name}
+        aria-label={alert ? `${name}, ${alert.text}` : name}
         onClick={onOpen}
         className={`${PINNED} ${selected ? ON : OFF}`}
       >
         {children}
-        {alert && <span data-warn aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500" />}
+        {alert && (
+          <span
+            data-warn
+            aria-hidden
+            className={`absolute right-1 top-1 h-2 w-2 rounded-full ${alert.waiting ? 'bg-blue-600' : 'bg-amber-500'}`}
+          />
+        )}
         {selected && bar && (
           <span aria-hidden="true" className={`absolute inset-x-1.5 bottom-0 h-0.5 rounded ${bar}`} />
         )}
