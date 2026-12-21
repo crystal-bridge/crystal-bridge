@@ -1044,12 +1044,56 @@ describe('airship server', () => {
     };
     const changed = (frame: Record<string, unknown>) => frame.kind === 'calendar-changed' && frame.node === 'node-a';
 
+    it('shows a Kingdom’s Patrols beside its events: runs, times to come and the ones too frequent to list', async () => {
+      const node = await connectNode('node-a');
+      const client = await connectClient();
+      const manifest = (name: string, cron: string) => ({
+        name,
+        schedule: { cron, timezone: 'UTC' },
+        script: { command: ['./check.sh'] },
+      });
+      send(node.socket, {
+        kind: 'patrols',
+        patrols: [
+          { id: 'backup', manifest: manifest('Backup check', '0 3 * * *') },
+          { id: 'queue', manifest: manifest('Queue check', '* * * * *') },
+        ],
+      });
+      await client.frames.waitFor((frame) => frame.kind === 'patrols');
+      const startedAt = Date.now() - HOUR;
+      send(node.socket, {
+        kind: 'patrol-run',
+        patrol: 'backup',
+        run: { id: EVENT, startedAt, trigger: 'schedule', outcome: 'failed' },
+      });
+      await client.frames.waitFor((frame) => frame.kind === 'patrol-runs');
+      const { entries, frequent } = await page(startedAt - HOUR, startedAt + 3 * DAY);
+      expect(entries[0]).toMatchObject({ patrol: 'backup', run: EVENT, outcome: 'failed', start: startedAt });
+      expect(entries.length).toBeGreaterThanOrEqual(3);
+      expect(frequent).toEqual([{ patrol: 'queue', title: 'Queue check' }]);
+    });
+
+    it('deletes a forgotten Kingdom’s events, telling every page', async () => {
+      const node = await connectNode('node-a');
+      await call('POST', events, focus);
+      node.socket.close();
+      await vi.waitFor(async () =>
+        expect((await fetch(`${baseUrl}/api/nodes/node-a/quests`, { method: 'DELETE' })).status).toBe(204),
+      );
+      const client = await connectClient();
+      expect((await page(monday, monday + 7 * DAY)).entries).toEqual([]);
+      expect((await fetch(`${baseUrl}/api/nodes/node-a/quests`, { method: 'DELETE' })).status).toBe(204);
+      await client.frames.waitFor(changed);
+    });
+
     it('keeps events by hand: adds, expands, changes one time, saves and deletes, telling every page', async () => {
       await connectNode('node-a');
       const client = await connectClient();
       const made = await call('POST', events, focus);
       expect(made.status).toBe(201);
-      await client.frames.waitFor(changed);
+      const told = (times: number) =>
+        vi.waitFor(() => expect(client.frames.frames.filter(changed)).toHaveLength(times));
+      await told(1);
       const { id } = made.body.event as { id: string };
       const starts = async () => (await page(monday, monday + 21 * DAY)).entries.map((entry) => entry.at);
       expect(await starts()).toEqual(['2027-03-01T19:00', '2027-03-08T19:00', '2027-03-15T19:00']);
@@ -1059,10 +1103,16 @@ describe('airship server', () => {
         event: { ...focus, when: { start: '2027-03-09T10:00', timezone: 'UTC', minutes: 60 } },
       });
       expect(once.status).toBe(200);
+      await told(2);
+      expect((await call('POST', `${events}/${id}/once`, { at: '2027-03-08T19:00' })).status).toBe(409);
+      expect((await call('POST', `${events}/${EVENT}/once`, { at: '2027-03-08T19:00' })).status).toBe(404);
+      expect((await call('PUT', `${events}/${EVENT}`, focus)).status).toBe(404);
       expect((await starts()).sort()).toEqual(['2027-03-01T19:00', '2027-03-09T10:00', '2027-03-15T19:00']);
 
       expect((await call('PUT', `${events}/${id}`, { ...focus, title: 'Focus: quarry' })).status).toBe(200);
+      await told(3);
       expect((await call('DELETE', `${events}/${id}`)).status).toBe(200);
+      await told(4);
       expect((await call('DELETE', `${events}/${id}`)).status).toBe(404);
       expect((await page(monday, monday + 21 * DAY)).entries).toHaveLength(1);
     });
@@ -1078,7 +1128,12 @@ describe('airship server', () => {
       });
       expect(never.status).toBe(409);
       expect((await call('POST', '/api/nodes/node-z/calendar/events', focus)).status).toBe(404);
-      expect((await call('GET', `/api/nodes/node-a/calendar?from=0&to=${90 * DAY}`)).status).toBe(400);
+      for (const [from, to] of [
+        [0, 90 * DAY],
+        [DAY, DAY],
+        [DAY, 0],
+      ])
+        expect((await call('GET', `/api/nodes/node-a/calendar?from=${from}&to=${to}`)).status).toBe(400);
     });
 
     it('keeps an event a Quest added, saying whose it is', async () => {

@@ -559,7 +559,11 @@ export function openStore(path: string): Store {
       }
     } else if (event.type === 'calendar.added') {
       const added = CalendarAddedPayload.safeParse(event.payload).data;
-      if (added) calendar.recordCalendarAdded({ ...added, node: event.node, session: event.session, ts: event.ts });
+      const refused = added
+        ? calendar.recordCalendarAdded({ ...added, node: event.node, session: event.session, ts: event.ts })
+        : { refused: 'it isn’t an event this hub can read' };
+      // The Quest has moved on, so there's nobody to tell but the log.
+      if (refused) console.warn(`[calendar] left out an event from ${event.session}: ${refused.refused}`);
     } else if (event.type === 'turn.finished') {
       // Kept as an event even when unreadable, like quest.titled: only the row waits for a good one.
       const turn = TurnFinishedRecord.safeParse(event.payload).data;

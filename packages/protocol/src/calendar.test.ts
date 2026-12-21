@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CalendarEventInput, CalendarWhen } from './calendar.js';
+import { CalendarEventInput, CalendarWhen, repeatProblem } from './calendar.js';
 
 const timed = { start: '2026-12-21T19:00', timezone: 'America/Chicago', minutes: 120 };
 
@@ -27,6 +27,35 @@ describe('CalendarWhen', () => {
       { ...timed, minutes: 0 },
     ])
       expect(CalendarWhen.safeParse(when).success).toBe(false);
+  });
+});
+
+describe('repeatProblem', () => {
+  it('takes the everyday rules', () => {
+    for (const rule of [
+      'FREQ=WEEKLY;INTERVAL=4;BYDAY=MO,WE;WKST=SU',
+      'FREQ=MONTHLY;BYDAY=2TU',
+      'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1',
+      'FREQ=MONTHLY;BYMONTHDAY=-1;UNTIL=20270301',
+      'FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=1000',
+    ])
+      expect(repeatProblem(rule)).toBeUndefined();
+  });
+
+  it('refuses parts slow enough to stall the hub, a part given twice, and counts too long to follow', () => {
+    for (const rule of [
+      'RSCALE=CHINESE;FREQ=YEARLY;SKIP=FORWARD',
+      'FREQ=YEARLY;BYWEEKNO=1,2,3',
+      'FREQ=YEARLY;BYYEARDAY=1',
+      'FREQ=DAILY;FREQ=MINUTELY',
+      'FREQ=DAILY;COUNT=1001',
+      `FREQ=MONTHLY;BYDAY=${Array(8).fill('MO').join()}`,
+      'FREQ=DAILY;constructor=1',
+      'INTERVAL=2',
+      'FREQ=DAILY;',
+      'FREQ=DAILY=1',
+    ])
+      expect(repeatProblem(rule)).toBeTypeOf('string');
   });
 });
 

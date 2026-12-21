@@ -1,8 +1,8 @@
 # The Calendar
 
 Each Kingdom has a Calendar: events you or a Quest put there, with the Kingdom's Patrols beside them. The hub keeps it,
-so it answers while the Kingdom is offline. This page covers what the hub stores and its API; the app's page for it is
-still to come.
+so it answers while the Kingdom is offline. This page covers what the hub stores and its API. The app's page for it and the
+tool a Quest adds events with are still to come.
 
 ## What's on it
 
@@ -12,7 +12,9 @@ still to come.
 | `patrols` | Runs that set out (or were skipped), with their outcome, and the times each Patrol will set out from now on | Worked out from the Kingdom's [Patrols](PATROLS.md) each time a page asks |
 
 Nothing about a Patrol is copied, so its times are always the ones in its `patrol.json`. A paused Patrol shows only its
-past runs. One that sets out eight or more times in a day is named once, in `frequent`.
+past runs. One that sets out eight or more times within a day is named once, in `frequent`, and only its past runs are
+listed. A Patrol whose rule uses parts an event's can't (see [An event](#an-event)) shows just its next run, as its
+Kingdom reports it: the hub doesn't work those out itself, because some take long enough to stall it.
 
 `source` is an open name, so another one can be added without a new protocol version. A page that doesn't know a source
 shows the entry's title and time.
@@ -36,8 +38,10 @@ shows the entry's title and time.
 
 - **`when`** is either a time (`start`, `timezone`, `minutes`) or whole days (`date`, `days`). A time is the wall clock
   in its zone, so 09:00 stays 09:00 across a daylight-saving change. Whole days are the same days wherever you read them.
-- **`rule`** is an RFC 5545 recurrence rule, daily at the finest. The time of day always comes from `start`.
-- **`except`** lists starts (or days) the rule gives that are skipped.
+- **`rule`** is an RFC 5545 recurrence rule, daily at the finest. The time of day always comes from `start`. It takes
+  `FREQ`, `INTERVAL`, `COUNT` (up to 1,000), `UNTIL`, `WKST`, `BYDAY`, `BYMONTHDAY`, `BYMONTH` and `BYSETPOS`, each once.
+- **`except`** lists starts (or days) the rule gives that are skipped. On the day daylight saving skips the event's time,
+  it shows an hour later but keeps the time the rule gives here and in `at`.
 - **`project`** is a folder on the Kingdom. An event never starts anything by itself; to have work start on a schedule,
   use a [Patrol](PATROLS.md).
 - **`colour`** is one of `slate`, `red`, `orange`, `amber`, `green`, `teal`, `sky`, `violet` and `pink`.
@@ -57,10 +61,10 @@ The API sits behind the hub's login, like the rest of it.
 
 | Call | What it does |
 | --- | --- |
-| `GET /api/nodes/<kingdom>/calendar?from=<ms>&to=<ms>` | What's on between two times in epoch milliseconds, at most 62 days apart: `entries`, the `events` they came from, and `frequent` |
+| `GET /api/nodes/<kingdom>/calendar?from=<ms>&to=<ms>` | What's on between two times in epoch milliseconds, at most 62 days apart: `entries`, the `events` they came from, and `frequent`. With `partial`, a crowded stretch wasn't all worked out in time; reading it again gives more |
 | `POST /api/nodes/<kingdom>/calendar/events` | Adds an event |
 | `PUT /api/nodes/<kingdom>/calendar/events/<id>` | Saves over an event, every time of it |
-| `POST /api/nodes/<kingdom>/calendar/events/<id>/once` | Changes one time of a repeating event: `at` is the entry's `at`, and `event` takes its place. Without `event`, that time is only taken out |
+| `POST /api/nodes/<kingdom>/calendar/events/<id>/once` | Changes one time of a repeating event: `at` is the entry's `at`, and `event` takes its place. Without `event`, that time is only taken out. Refused if the event is no longer at that time |
 | `DELETE /api/nodes/<kingdom>/calendar/events/<id>` | Deletes an event, every time of it |
 
 After any change the hub sends every open tab a `calendar-changed` frame naming the Kingdom, and a page showing that

@@ -307,7 +307,7 @@ machine. A removed Kingdom's Quests stay as history, so its tab stays until you 
 
 Forget, on a removed Kingdom's Castle, is optional and can't be undone: once you type the Kingdom's name it deletes
 that Kingdom's data from the hub: its Quests (sessions, events, relay counts and read marks), Casts, Scouts (with their
-runs and items), Patrols (with their runs), Errands and Deeds. The tab goes with them. The hub refuses
+runs and items), Patrols (with their runs), Errands, Calendar events and Deeds. The tab goes with them. The hub refuses
 while the Kingdom holds a token or a connection. It deletes only the hub's copy: transcripts stay on the machine, and
 existing backups keep that data until they age out.
 
@@ -531,6 +531,14 @@ A restore loses only what happened after that backup; Crystals resend events the
 - A Quest started before this release, or adopted, has no Errand line and leaves none, and nor does a fork of one: a
   fork carries its source's line.
 - The release that added it applied migration 13, so rolling back past it refuses to start (see
+  [Rolling back](#rolling-back)).
+
+## The Calendar
+
+- A Kingdom's Calendar events are kept on the hub in `calendar_events` (migration 15). The Patrols beside them are worked
+  out from what the hub already holds, so nothing needs filling in.
+- An event a Quest adds that the hub can't keep (a full Calendar, say) is left out, with the reason in the hub's log.
+- The release that added it applied migration 15, so rolling back past it refuses to start (see
   [Rolling back](#rolling-back)).
 
 ## Deeds

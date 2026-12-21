@@ -5,7 +5,7 @@ import type {
   ListedPatrol,
   ListedPatrolRun,
 } from '@crystal-bridge/protocol';
-import { MAX_REPEATING_EVENTS } from '@crystal-bridge/protocol';
+import { MAX_CALENDAR_EVENTS, MAX_REPEATING_EVENTS } from '@crystal-bridge/protocol';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { eventEntries, openCalendar, patrolEntries } from './calendar.js';
@@ -42,6 +42,35 @@ describe('eventEntries', () => {
     expect(eventEntries(late, at('2027-03-02T01:00Z'), at('2027-03-03T00:00Z'))).toHaveLength(0);
   });
 
+  it('names a time daylight saving skips by the time the rule gives, though it’s shown an hour on', () => {
+    const early = event({ start: '2027-03-13T02:30', timezone: 'America/Chicago', minutes: 30, rule: 'FREQ=DAILY' });
+    const entries = eventEntries(early, at('2027-03-14T00:00Z'), at('2027-03-15T00:00Z'));
+    expect(entries.map((entry) => [entry.at, new Date(entry.start!).toISOString()])).toEqual([
+      ['2027-03-14T02:30', '2027-03-14T08:30:00.000Z'],
+    ]);
+  });
+
+  it('includes an all-day event on the page’s first and last day for readers either side of UTC', () => {
+    const day = event({ date: '2027-03-01', days: 1 });
+    // The first of March in Auckland is over by noon in UTC; in Honolulu it starts at ten.
+    expect(eventEntries(day, at('2027-02-28T11:00Z'), at('2027-03-01T11:00Z'))).toHaveLength(1);
+    expect(eventEntries(day, at('2027-03-01T10:00Z'), at('2027-03-02T10:00Z'))).toHaveLength(1);
+  });
+
+  it('stops working repeats out once the page’s time is spent, and gives more on the next read', () => {
+    const daily = event({ start: '2027-03-01T07:01', timezone: 'UTC', minutes: 30, rule: 'FREQ=DAILY' });
+    const page = [at('2027-03-01T00:00Z'), at('2027-03-04T00:00Z')] as const;
+    const spent = { leftMs: 0, partial: false };
+    expect(eventEntries(daily, ...page, spent)).toHaveLength(0);
+    expect(spent.partial).toBe(true);
+    const some = { leftMs: 100, partial: false };
+    expect(eventEntries(daily, ...page, some)).toHaveLength(3);
+    expect(some.leftMs).toBeLessThan(100);
+    const again = { leftMs: 0, partial: false };
+    expect(eventEntries(daily, ...page, again)).toHaveLength(3);
+    expect(again.partial).toBe(false);
+  });
+
   it('gives an all-day event its days, whatever the zone, and skips the ones taken out', () => {
     const days = event({ date: '2027-03-01', days: 2, rule: 'FREQ=WEEKLY', except: ['2027-03-08'] });
     const entries = eventEntries(days, at('2027-03-01T00:00Z'), at('2027-03-16T00:00Z'));
@@ -65,8 +94,17 @@ describe('patrolEntries', () => {
     trigger: 'schedule',
     outcome: 'failed',
   };
-  const read = (patrols: ListedPatrol[]) =>
-    patrolEntries(patrols, () => [run], at('2027-03-01T00:00Z'), at('2027-03-08T00:00Z'), now);
+  const read = (patrols: ListedPatrol[], from = '2027-03-01', to = '2027-03-08', time = now) =>
+    patrolEntries(patrols, () => [run], at(`${from}T00:00Z`), at(`${to}T00:00Z`), time);
+  const byRule = (rule: string, extra: Partial<ListedPatrol> = {}): ListedPatrol => ({
+    id: 'ruled',
+    manifest: {
+      name: 'ruled',
+      schedule: { rule, start: '2027-03-01T09:00', timezone: 'UTC' },
+      quest: { project: '/r/app', promptText: 'Go.' },
+    },
+    ...extra,
+  });
 
   it('gives the runs so far with how they ended, then the times to come', () => {
     const { entries, frequent } = read([patrol('sweep', '0 9 * * *')]);
@@ -84,6 +122,46 @@ describe('patrolEntries', () => {
     const { entries, frequent } = read([patrol('watch', '*/5 * * * *')]);
     expect(entries).toHaveLength(1);
     expect(frequent).toEqual([{ patrol: 'watch', title: 'watch' }]);
+  });
+
+  it('names one that is busy only on some days, whenever the page is read', () => {
+    const office = patrol('office', '*/15 8-20 * * 1-5');
+    for (const time of ['2027-03-03T12:00Z', '2027-03-05T20:10Z', '2027-03-06T09:00Z'])
+      expect(read([office], '2027-03-01', '2027-04-12', at(time)).frequent).toHaveLength(1);
+  });
+
+  it('lists one just short of that to the end of the longest page', () => {
+    const { entries, frequent } = read([patrol('seven', '0 8-14 * * *')], '2027-03-10', '2027-05-11');
+    expect(frequent).toEqual([]);
+    expect(entries).toHaveLength(62 * 7);
+  });
+
+  it('lists only days ahead on a page longer than eight days, and leaves out runs and times outside it', () => {
+    expect(read([patrol('sweep', '0 9 * * *')], '2027-03-10', '2027-03-30').entries).toHaveLength(20);
+    expect(read([patrol('sweep', '0 9 * * *')], '2027-02-01', '2027-02-08').entries).toHaveLength(0);
+  });
+
+  it('works out plain rules, and by the hour or minute ones without a search', () => {
+    expect(read([byRule('FREQ=DAILY;BYHOUR=9,17')], '2027-03-04', '2027-03-06').entries).toHaveLength(4);
+    expect(read([byRule('FREQ=HOURLY;INTERVAL=12')], '2027-03-04', '2027-03-06').entries).toHaveLength(4);
+    expect(read([byRule('FREQ=MINUTELY;INTERVAL=5')], '2027-03-04', '2027-03-06').frequent).toHaveLength(1);
+  });
+
+  it('shows just the next run of a rule too slow to work out, without spending the time', () => {
+    const days = (count: number) => Array.from({ length: count }, (_, index) => index + 1).join();
+    const next = { nextRunAt: at('2027-03-05T09:00Z') };
+    const began = performance.now();
+    for (const rule of [
+      `RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=${days(12)};BYMONTHDAY=${days(31)};BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=9;BYMINUTE=${days(7)}`,
+      `FREQ=YEARLY;BYWEEKNO=${days(53)};BYDAY=MO,TU;BYHOUR=9`,
+      'FREQ=MINUTELY;BYMONTH=12;BYMONTHDAY=31',
+      `FREQ=DAILY;BYHOUR=${days(23)};BYMINUTE=${days(59)}`,
+      'FREQ=DAILY;FREQ=MINUTELY',
+    ])
+      expect(read([byRule(rule, next)]).entries.filter((entry) => !entry.run)).toEqual([
+        expect.objectContaining({ start: next.nextRunAt }),
+      ]);
+    expect(performance.now() - began).toBeLessThan(200);
   });
 
   it('has no times to come for a Patrol that is stood down or doesn’t load', () => {
@@ -107,6 +185,45 @@ describe('openCalendar', () => {
     expect(calendar.changeCalendarOnce('a', made.id, { at: '2027-03-01T19:00' }, 2)).toEqual({ ok: true });
     expect(calendar.changeCalendarOnce('a', made.id, { at: '2027-03-08T19:00' }, 3)).toEqual({ ok: true });
     expect(calendar.changeCalendarOnce('a', made.id, { at: '2027-03-08T19:00' }, 4)).toBeUndefined();
+  });
+
+  it('takes out or moves only a time the event has now, so a second press adds nothing', () => {
+    const calendar = open();
+    const made = calendar.addCalendarEvent('a', input(weekly), 1) as CalendarEvent;
+    const instead = { ...input({ start: '2027-03-02T10:00', timezone: 'UTC', minutes: 30 }), title: 'Moved' };
+    const first = { at: '2027-03-01T19:00', event: instead };
+    expect(calendar.changeCalendarOnce('a', made.id, first, 2)).toEqual({ ok: true });
+    for (const at of ['2027-03-01T19:00', '2027-03-03T19:00', '2027-03-08T18:00', '2027-03-08'])
+      expect(calendar.changeCalendarOnce('a', made.id, { at, event: instead }, 3)).toHaveProperty('refused');
+    expect(calendar.calendarEvents('a', ...whole).entries.map((entry) => entry.title)).toEqual(['Focus', 'Moved']);
+  });
+
+  it('takes out a time that daylight saving skips', () => {
+    const calendar = open();
+    const when = { start: '2027-03-13T02:30', timezone: 'America/Chicago', minutes: 30, rule: 'FREQ=DAILY;COUNT=3' };
+    const made = calendar.addCalendarEvent('a', input(when), 1) as CalendarEvent;
+    expect(calendar.changeCalendarOnce('a', made.id, { at: '2027-03-14T02:30' }, 2)).toEqual({ ok: true });
+    expect(calendar.calendarEvents('a', ...whole).entries.map((entry) => entry.at)).toEqual([
+      '2027-03-13T02:30',
+      '2027-03-15T02:30',
+    ]);
+  });
+
+  it('refuses to change one time of an event that has only one', () => {
+    const calendar = open();
+    const once = input({ start: '2027-03-01T19:00', timezone: 'UTC', minutes: 60 });
+    const made = calendar.addCalendarEvent('a', once, 1) as CalendarEvent;
+    expect(calendar.changeCalendarOnce('a', made.id, { at: '2027-03-01T19:00' }, 2)).toHaveProperty('refused');
+  });
+
+  it('stops at its limit of events, a Quest’s too, saying so', () => {
+    const calendar = open();
+    const once = input({ date: '2027-03-01', days: 1 });
+    for (let i = 0; i < MAX_CALENDAR_EVENTS; i++) calendar.addCalendarEvent('a', once, 1);
+    expect(calendar.addCalendarEvent('a', once, 1)).toHaveProperty('refused');
+    const id = '77777777-7777-4777-8777-777777777777';
+    expect(calendar.recordCalendarAdded({ ...once, id, node: 'a', session: 's', ts: 1 })).toHaveProperty('refused');
+    expect(calendar.recordCalendarAdded({ ...once, id, node: 'b', session: 's', ts: 1 })).toBeUndefined();
   });
 
   it('leaves the series whole when what should take a time’s place is refused', () => {
