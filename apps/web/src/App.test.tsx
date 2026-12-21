@@ -1969,7 +1969,7 @@ describe('App Library (#290)', () => {
     },
   };
 
-  function serve(withLibrary: boolean) {
+  function serve(withLibrary: boolean, patrols?: object) {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -1984,13 +1984,15 @@ describe('App Library (#290)', () => {
                     { node: 'node-a', engines: ['claude'], ...(withLibrary ? { library: { dir: '/m/library' } } : {}) },
                     { node: 'node-b', engines: ['claude'] },
                   ]
-                : at.pathname === '/api/nodes/node-a/library'
-                  ? listing
-                  : at.pathname === '/api/nodes/node-a/library/tome'
-                    ? opsTome
-                    : at.pathname === '/api/nodes/node-a/library/backlinks'
-                      ? { backlinks: [] }
-                      : [];
+                : at.pathname === '/api/nodes/node-a/patrols' && patrols
+                  ? patrols
+                  : at.pathname === '/api/nodes/node-a/library'
+                    ? listing
+                    : at.pathname === '/api/nodes/node-a/library/tome'
+                      ? opsTome
+                      : at.pathname === '/api/nodes/node-a/library/backlinks'
+                        ? { backlinks: [] }
+                        : [];
         return new Response(JSON.stringify(body), { status: 200 });
       }),
     );
@@ -2003,6 +2005,21 @@ describe('App Library (#290)', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it('gives a Kingdom that takes Patrols a Watchtower tab, whose view survives a reload', async () => {
+    serve(false, { patrols: [], editable: true });
+    window.history.replaceState(null, '', '/#/k/node-a');
+    await renderApp();
+    const strip = screen.getByRole('tablist', { name: 'Quests' });
+    fireEvent.click(await within(strip).findByRole('tab', { name: 'Watchtower' }));
+    expect(window.location.hash).toBe('#/k/node-a/w');
+    expect(await screen.findByRole('button', { name: /New Patrol/ })).toBeTruthy();
+
+    cleanup();
+    await renderApp();
+    expect(await screen.findByRole('tab', { name: 'Watchtower', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /New Patrol/ })).toBeTruthy();
   });
 
   it('gives a Kingdom with a Library its tab, whose view survives a reload, and Back returns to the Castle', async () => {

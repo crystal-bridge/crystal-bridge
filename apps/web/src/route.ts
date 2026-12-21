@@ -5,6 +5,7 @@ export type Route =
   | { page: 'new'; node: string }
   | { page: 'quest'; node: string; session: string }
   | { page: 'board'; node: string; scout: string }
+  | { page: 'watchtower'; node: string }
   /** A Kingdom's Library, at a folder or a Tome when `path` is set (each segment escaped in the hash). */
   | { page: 'library'; node: string; path?: string };
 
@@ -14,6 +15,7 @@ export function formatRoute(route: Route): string {
   if (route.page === 'new') return `${base}/new`;
   if (route.page === 'quest') return `${base}/q/${encodeURIComponent(route.session)}`;
   if (route.page === 'board') return `${base}/b/${encodeURIComponent(route.scout)}`;
+  if (route.page === 'watchtower') return `${base}/w`;
   if (route.page === 'library') {
     return route.path ? `${base}/l/${route.path.split('/').map(encodeURIComponent).join('/')}` : `${base}/l`;
   }
@@ -34,6 +36,7 @@ export function parseRoute(hash: string): Route | null {
     if (parts.length === 4 && parts[2] === 'b' && parts[3]) {
       return { page: 'board', node, scout: decodeURIComponent(parts[3]) };
     }
+    if (parts.length === 3 && parts[2] === 'w') return { page: 'watchtower', node };
     if (parts[2] === 'l') {
       const path = parts.slice(3).map(decodeURIComponent).join('/');
       if (parts.slice(3).some((part) => !part)) return null;

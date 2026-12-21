@@ -14,7 +14,7 @@ Scouts and Patrols divide the work: Scouts look, Patrols act. A Scout collects a
 | ---------- | --------------------------------------------------------------------------------- | ------------------------------------ |
 | **Patrol** | a schedule and either a Quest (prompt, folder, mode) or a script (command, timeout) | a folder on the Kingdom              |
 | **Run**    | one time a Patrol set out, or was due and skipped, with its outcome               | the hub, a short history per Patrol  |
-| **Watchtower** | the Castle panel that lists a Kingdom's Patrols, their next runs and history | the web app                          |
+| **Watchtower** | the pinned tab that lists a Kingdom's Patrols, their next runs and history | the web app                          |
 
 A Patrol runs as its Kingdom's identity: its Claude plan, its `gh` login, its files. Nothing from one Kingdom reaches
 another.
@@ -147,6 +147,12 @@ a Quest's run says its Quest can be carried on.
 | `missed`    | the slot was older than `catchUp`     | the slot was older than `catchUp` |
 | `running`   | the run is still out                  | the run is still out           |
 
+## The Watchtower
+
+A Kingdom that has Patrols, or takes them from the app, gets a **Watchtower tab**: a tower icon pinned beside its Castle
+and Library tabs, with its name in a tooltip. An amber dot says a Patrol wants a look: it's failing, stood down, waiting
+on you, or its `patrol.json` doesn't load. The page's address names the Kingdom, so a reload comes back to it.
+
 ## Edit from the app
 
 The Watchtower creates, edits, pauses, resumes and deletes Patrols, and runs one now. The hub sends the change to the
@@ -178,7 +184,7 @@ folder only when its `patrol.json` is missing or loads as a Quest Patrol.
 folder can run: the app can't create or edit any Patrol there, but pause, resume, delete and Run now still work.
 
 A Patrol saved from the app stays on the Kingdom's disk and keeps running after the login that made it is removed. After
-removing a login you don't trust, check each Kingdom's Patrols: its patrols folder, or its Castle's
+removing a login you don't trust, check each Kingdom's Patrols: its patrols folder, or its
 Watchtower. The [security model](SECURITY-MODEL.md) has a
 Patrols row.
 
@@ -199,7 +205,7 @@ The reports are the Patrol's runs, not items in the Scout's list, so the Scout's
 
 **Patrol this.** Where the Kingdom takes Patrols from the app, each of a Board's Quest actions has a map button beside
 it (wide screens only). It asks the Kingdom to draft the Quest that button would start: the action's prompt file with
-the item after it as untrusted data, its filled `project`, its `mode` and `worktree`. Nothing starts. The Castle's
+the item after it as untrusted data, its filled `project`, its `mode` and `worktree`. Nothing starts. The
 Watchtower then opens New Patrol with that draft, named after the item, posting to this Board. Pick a schedule and save
 as with any Patrol.
 

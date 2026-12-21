@@ -93,47 +93,16 @@ describe('Castle', () => {
     });
   });
 
-  describe('the Watchtower', () => {
-    const patrols = {
-      patrols: [
-        {
-          id: 'sweep',
-          manifest: {
-            name: 'Dependency sweep',
-            schedule: { cron: '0 9 * * 2', timezone: 'UTC' },
-            quest: { project: '~/code/app', promptText: 'Sweep.' },
-          },
-        },
-      ],
-      runs: {},
-      editable: true,
-      loaded: true,
-    } as unknown as PatrolsState;
-
-    it('shows the Patrols with their actions on a wide screen, and read-only on a phone', () => {
-      const onRunPatrol = vi.fn();
-      renderCastle({ patrols, onRunPatrol, onChangePatrol: vi.fn() });
-      const [wide, phone] = screen.getAllByRole('region', { name: 'Watchtower' });
-      expect(wide!.parentElement!.className).toContain('hidden md:block');
-      expect(phone!.parentElement!.className).toContain('md:hidden');
-      fireEvent.click(within(wide!).getByRole('button', { name: /Run now/ }));
-      expect(onRunPatrol).toHaveBeenCalledWith('sweep');
-      expect(within(phone!).queryByRole('button', { name: /Run now/ })).toBeNull();
+  it('leaves Patrols to the Watchtower, which has a tab of its own', () => {
+    renderCastle({
+      patrols: {
+        patrols: [{ id: 'sweep' }],
+        runs: {},
+        editable: true,
+        loaded: true,
+      } as unknown as PatrolsState,
     });
-
-    it('stays away on a Kingdom with no Patrols, unless it can make one there', () => {
-      renderCastle({ patrols: { ...patrols, patrols: [] } });
-      expect(screen.queryByRole('region', { name: 'Watchtower' })).toBeNull();
-      cleanup();
-      renderCastle({
-        patrols: { ...patrols, patrols: [] },
-        onSavePatrol: vi.fn(),
-        onPreviewPatrol: vi.fn(),
-      });
-      // Only the wide screen's: the phone doesn't make Patrols.
-      expect(screen.getAllByRole('region', { name: 'Watchtower' })).toHaveLength(1);
-      expect(screen.getByRole('button', { name: /New Patrol/ })).toBeTruthy();
-    });
+    expect(screen.queryByRole('region', { name: 'Watchtower' })).toBeNull();
   });
 
   describe('Errands', () => {

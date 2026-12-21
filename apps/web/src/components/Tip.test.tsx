@@ -27,6 +27,20 @@ describe('Tip', () => {
     expect(screen.getByRole('tooltip').getAttribute('data-align')).toBe('end');
   });
 
+  it('opens just under its anchor, fixed to the screen, when asked', () => {
+    render(
+      <Tip text="Words" beside="under">
+        <button type="button">Tab</button>
+      </Tip>,
+    );
+    const anchor = screen.getByRole('button', { name: 'Tab' }).parentElement!;
+    anchor.getBoundingClientRect = () => ({ top: 60, bottom: 100, left: 40, right: 80 }) as DOMRect;
+    fireEvent.pointerEnter(anchor);
+    const tip = screen.getByRole('tooltip', { hidden: true });
+    expect([tip.style.left, tip.style.top]).toEqual(['40px', '108px']);
+    expect(tip.hasAttribute('data-beside')).toBe(true);
+  });
+
   describe('beside its anchor', () => {
     const place = (top: number, bottom: number) => {
       render(

@@ -1,4 +1,3 @@
-import type { PatrolSeed } from '../patrolForm.js';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import type { KingdomLook } from '../appearance.js';
 import { KingdomIcon } from './KingdomIcon.js';
@@ -10,9 +9,7 @@ import type {
   ErrandState,
   ExternalSession,
   ListedScout,
-  PatrolManifest,
   Project,
-  Schedule,
   SelfUpdate,
 } from '@crystal-bridge/protocol';
 import type { DeedsState } from '../deeds.js';
@@ -33,7 +30,6 @@ import { type ChipMemory, DeedsFeed, newChipMemory } from './Deeds.js';
 import { ErrandsPanel } from './Errands.js';
 import { Garrison, type GarrisonProps } from './Garrison.js';
 import { LibraryCard, type LibraryCardProps } from './LibraryRoom.js';
-import { Watchtower } from './Watchtower.js';
 import { hasCircle, SummoningCircle } from './SummoningCircle.js';
 import { Folded, HOME_PAGE, HOME_PAIR, QUEST_GRID, QuestCard, StatTiles } from './HomeParts.js';
 
@@ -79,19 +75,11 @@ export interface CastleProps {
   /** This Kingdom's Scouts, each with a Board; without `onOpenBoard`, no Boards section. */
   scouts?: ListedScout[];
   onOpenBoard?: (scout: string) => void;
-  /**
-   * This Kingdom's Patrols and their runs, for the Watchtower. It shows once there is a Patrol, or on a wide screen
-   * once one can be made: with `onSavePatrol` and `onPreviewPatrol`, on a Kingdom that takes Patrols from the app.
-   */
+  /** This Kingdom's Patrols, which name the Errands and Deeds they left; the Watchtower lists them. */
   patrols?: PatrolsState;
-  onRunPatrol?: (patrol: string) => Promise<void>;
-  onChangePatrol?: (patrol: string, op: 'pause' | 'resume' | 'delete') => Promise<void>;
-  onSavePatrol?: (patrol: string, manifest: PatrolManifest) => Promise<void>;
-  onPreviewPatrol?: (schedule: Schedule, signal: AbortSignal) => Promise<number[]>;
-  /** A Board item's draft ("Patrol this"): the Watchtower opens New Patrol from it, then lets it go. */
-  patrolSeed?: PatrolSeed | undefined;
-  onPatrolSeedUsed?: () => void;
-  /** The Kingdom's projects, for the Patrol form's and Add Errand's pickers. */
+  /** Opens the Watchtower at a script Patrol's run, from the Deeds feed. */
+  onOpenRun?: (patrol: string, run: string) => void;
+  /** The Kingdom's projects, for Add Errand's picker. */
   projects?: Project[];
   /**
    * This Kingdom's Errands; without them (an older hub), no Errands panel. On a wide screen the Checklist sits atop the
@@ -425,12 +413,7 @@ export function Castle({
   scouts = [],
   onOpenBoard,
   patrols,
-  onRunPatrol,
-  onChangePatrol,
-  onSavePatrol,
-  onPreviewPatrol,
-  patrolSeed,
-  onPatrolSeedUsed,
+  onOpenRun,
   projects,
   errands,
   onErrandState,
@@ -523,8 +506,6 @@ export function Castle({
   const checklist = errandLayout === 'checklist' && errandList !== undefined;
   const errandsBelowXl = checklist && <div className="hidden md:block xl:hidden">{errandsPanel(false)}</div>;
   const errandsHere = checklist && <div className="hidden xl:block">{errandsPanel(false)}</div>;
-  // A script run asked for from the feed: both Watchtowers open that Patrol's runs and scroll to it.
-  const [focus, setFocus] = useState<{ patrol: string; run: string } | undefined>();
   // The feed's project chips, above its copies: a phone's copy remounts. Without the caller's, the Castle's own.
   const ownChips = useRef(newChipMemory());
   const chipMemory = deedsChips ?? ownChips.current;
@@ -541,7 +522,7 @@ export function Castle({
         phone={phone}
         onProject={(project) => onDeedsProject?.(project)}
         onOpenQuest={onSelect}
-        onOpenRun={(patrol, run) => setFocus({ patrol, run })}
+        onOpenRun={(patrol, run) => onOpenRun?.(patrol, run)}
         onLoadOlder={deeds.loadOlder}
       />
     );
@@ -730,33 +711,6 @@ export function Castle({
           <div className="hidden md:block">
             <Boards scouts={scouts} onOpen={onOpenBoard} pinned={pinnedBoards} onPin={onPinBoard} />
           </div>
-        )}
-
-        {patrols && (
-          <>
-            <div className="hidden md:block">
-              <Watchtower
-                state={patrols}
-                now={now ?? Date.now()}
-                onRun={onRunPatrol}
-                onChange={onChangePatrol}
-                onOpenQuest={onSelect}
-                onSave={onSavePatrol}
-                onPreview={onPreviewPatrol}
-                seed={patrolSeed}
-                onSeedUsed={onPatrolSeedUsed}
-                projects={projects}
-                engines={engines}
-                focus={focus}
-              />
-            </div>
-            {/* The phone shows Patrols read-only: its actions need their own design there. */}
-            {patrols.patrols.length > 0 && (
-              <div className="md:hidden">
-                <Watchtower state={patrols} now={now ?? Date.now()} onOpenQuest={onSelect} focus={focus} />
-              </div>
-            )}
-          </>
         )}
 
         {circle && hasCircle(circle.summons, circle.casts) && (

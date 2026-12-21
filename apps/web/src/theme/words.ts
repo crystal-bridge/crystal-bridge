@@ -174,7 +174,7 @@ export const CRYSTAL: Words = {
   counsel: { themed: 'Counsel', plain: 'what to do about the items, as suggested' },
   patrol: { themed: 'Patrol', plain: 'a scheduled Quest or script' },
   patrols: { themed: 'Patrols', plain: 'scheduled Quests and scripts' },
-  watchtower: { themed: 'Watchtower', plain: 'this Kingdom’s scheduled Quests and scripts, and their runs' },
+  watchtower: { themed: 'Watchtower', plain: 'scheduled Quests and scripts, and their runs' },
   patrolLog: { themed: 'Patrol log', plain: 'what the Patrols posting here reported' },
   nextRun: { themed: 'Next watch', plain: 'next run' },
   errand: { themed: 'Errand', plain: 'a step a Quest left for you to take' },
@@ -360,6 +360,12 @@ export function w(concept: Concept, theme: Words = words): string {
 export function hint(concept: Concept, theme: Words = words): string {
   const { themed, plain } = theme[concept];
   return themed.toLowerCase() === plain.toLowerCase() ? themed : `${themed} (${plain})`;
+}
+
+/** The plain term on its own, or nothing when the theme's word already says it. */
+export function plainWord(concept: Concept, theme: Words = words): string | undefined {
+  const { themed, plain } = theme[concept];
+  return themed.toLowerCase() === plain.toLowerCase() ? undefined : plain;
 }
 
 /** Commands dropped when the hub came back, because they only made sense at the time. Plain words in every theme. */

@@ -1,5 +1,6 @@
 import { MAX_QUEST_TITLE } from '@crystal-bridge/protocol';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import type { KingdomLook } from '../appearance.js';
 import type { BoardTab } from '../boards.js';
 import { type HeroManifest, type HeroState, LeaderContext } from '../heroes.js';
 import { projectName, questTitle } from '../quests.js';
@@ -8,24 +9,31 @@ import { keyHint } from '../hotkeys.js';
 import { LIBRARY_TONE } from '../library.js';
 import { boardIcon } from '../theme/boardIcons.js';
 import { Icon } from '../theme/icons.js';
-import { hint, w } from '../theme/words.js';
+import { hint, plainWord, w } from '../theme/words.js';
 import { HeroSprite } from './HeroSprite.js';
+import { KingdomIcon } from './KingdomIcon.js';
 import type { SessionSummary } from './SessionList.js';
 import { STATUS_DOT } from './SessionList.js';
 import { Tip } from './Tip.js';
 
 export interface QuestStripProps {
-  /** Shown on the first tab, the Kingdom's home. */
+  /** Names the first tab, the Kingdom's home, in its tooltip. */
   castleName: string;
+  /** The Kingdom's icon and colour on this device, drawn on its Castle tab. */
+  look?: KingdomLook | undefined;
   /** The Quests that get a tab, in order (see `questTabs`). */
   quests: SessionSummary[];
-  /** What the main view shows: the Castle, the Library, the New Quest form, or a Quest's id. */
-  current: 'castle' | 'library' | 'new' | string;
+  /** What the main view shows: the Castle, the Library, the Watchtower, the New Quest form, or a Quest's id. */
+  current: 'castle' | 'library' | 'watchtower' | 'new' | string;
   /** Quests waiting on an approval or a question. */
   waiting: ReadonlySet<string>;
   onCastle: () => void;
   /** Opens the Kingdom's Library; without it (a Kingdom with none), no Library tab. */
   onLibrary?: (() => void) | undefined;
+  /** Opens the Kingdom's Watchtower; without it (a Kingdom with no Patrols that can't take any), no tab. */
+  onWatchtower?: (() => void) | undefined;
+  /** What its Patrols want a look at, for the tab's amber dot and tooltip. */
+  watchtowerAlert?: string | undefined;
   onSelect: (id: string) => void;
   /** Takes a Quest's tab away on this device; it comes back when the Quest has new activity. */
   onPutAway: (id: string) => void;
@@ -59,11 +67,14 @@ const OFF =
  */
 export function QuestStrip({
   castleName,
+  look,
   quests,
   current,
   waiting,
   onCastle,
   onLibrary,
+  onWatchtower,
+  watchtowerAlert,
   onSelect,
   onPutAway,
   onNew,
@@ -87,33 +98,30 @@ export function QuestStrip({
       aria-label={w('quests')}
       className="flex items-end gap-1 overflow-x-auto border-b border-neutral-300 bg-neutral-100 px-3 pt-1.5 dark:border-neutral-700 dark:bg-neutral-900"
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={current === 'castle' && currentBoard === undefined}
-        title={hint('castle')}
-        onClick={onCastle}
-        className={`${TAB} cb-display text-lg leading-none ${current === 'castle' && currentBoard === undefined ? ON : OFF}`}
-      >
-        {castleName}
-      </button>
+      {/* The Kingdom's own pages, icon only like a browser's pinned tabs. */}
+      <PageTab name={castleName} selected={current === 'castle' && currentBoard === undefined} onOpen={onCastle}>
+        <KingdomIcon icon={look?.icon ?? ''} colour={look?.colour ?? '#6b7280'} size={20} />
+      </PageTab>
       {onLibrary && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={current === 'library'}
-          title={hint('library')}
-          onClick={onLibrary}
-          className={`${TAB} relative ${current === 'library' ? ON : OFF}`}
-        >
+        <PageTab name={w('library')} selected={current === 'library'} onOpen={onLibrary} bar={LIBRARY_TONE.bar}>
           <span aria-hidden="true" className={LIBRARY_TONE.text}>
             <Icon name="library" size={18} />
           </span>
-          <span className="cb-display text-lg leading-none">{w('library')}</span>
-          {current === 'library' && (
-            <span aria-hidden="true" className={`absolute inset-x-2 bottom-0 h-0.5 rounded ${LIBRARY_TONE.bar}`} />
-          )}
-        </button>
+        </PageTab>
+      )}
+      {onWatchtower && (
+        <PageTab
+          name={w('watchtower')}
+          about={plainWord('watchtower')}
+          selected={current === 'watchtower'}
+          onOpen={onWatchtower}
+          bar="bg-emerald-500"
+          alert={watchtowerAlert}
+        >
+          <span aria-hidden="true" className="text-emerald-700 dark:text-emerald-400">
+            <Icon name="errandPatrol" size={18} />
+          </span>
+        </PageTab>
       )}
       {/* A menu whose Board is no longer pinned, unpinned from its page meanwhile, has nothing to act on. */}
       {onBoard && boards.length > 0 && (
@@ -261,6 +269,47 @@ export function QuestStrip({
 const PINNED =
   'relative flex shrink-0 items-center justify-center rounded-t-md border-x border-t px-2.5 py-1.5 h-[2.375rem]';
 
+/** A pinned tab for one of the Kingdom's own pages: its icon, with the name (and any alert) in a tooltip. */
+function PageTab({
+  name,
+  selected,
+  onOpen,
+  bar,
+  about,
+  alert,
+  children,
+}: {
+  name: string;
+  /** A few plain words on what the page is, for a name that doesn't say. */
+  about?: string | undefined;
+  selected: boolean;
+  onOpen: () => void;
+  /** The page's colour, underlining its tab while it shows. */
+  bar?: string;
+  alert?: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    // Fixed to the screen, as the strip scrolls sideways, and under the tab so it never covers the next icon.
+    <Tip text={[name, about, alert].filter(Boolean).join(' · ')} beside="under">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        aria-label={alert ? `${name}, ${alert}` : name}
+        onClick={onOpen}
+        className={`${PINNED} ${selected ? ON : OFF}`}
+      >
+        {children}
+        {alert && <span data-warn aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500" />}
+        {selected && bar && (
+          <span aria-hidden="true" className={`absolute inset-x-1.5 bottom-0 h-0.5 rounded ${bar}`} />
+        )}
+      </button>
+    </Tip>
+  );
+}
+
 /** One pinned Board: its icon or first letter, a new-item count, and a warning dot when its Scout has stopped. */
 function BoardTabButton({
   board,
@@ -283,8 +332,7 @@ function BoardTabButton({
       ? `${board.name} · ${state}`
       : board.name;
   return (
-    // Beside the tab, fixed to the screen: the strip scrolls sideways and would clip a tooltip below it.
-    <Tip text={tip} beside>
+    <Tip text={tip} beside="under">
       <button
         type="button"
         role="tab"

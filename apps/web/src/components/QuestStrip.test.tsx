@@ -31,13 +31,38 @@ describe('QuestStrip', () => {
   it('shows the Castle first, a tab per Quest, then New Quest', () => {
     renderStrip();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      expect.stringContaining('Castle'),
+    expect(tabs.map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual([
+      'Castle',
       expect.stringContaining('fix the build'),
       expect.stringContaining('write docs'),
       expect.stringContaining('New Quest'),
     ]);
     expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('pins the Castle, the Library and the Watchtower as icons, their names in tooltips', () => {
+    renderStrip({
+      castleName: 'laptop',
+      look: { icon: 'crystal', colour: '#3366cc' },
+      onLibrary: vi.fn(),
+      onWatchtower: vi.fn(),
+    });
+    for (const name of ['laptop', 'Library', 'Watchtower']) {
+      const tab = screen.getByRole('tab', { name });
+      expect(tab.textContent).toBe('');
+      expect(tab.querySelector('svg')).not.toBeNull();
+      expect(document.getElementById(tab.getAttribute('aria-describedby')!)?.textContent).toContain(name);
+    }
+    expect(screen.getByRole('tab', { name: 'laptop' }).querySelector('.cb-kingdom-icon')).not.toBeNull();
+  });
+
+  it('opens the Watchtower, and marks it when a Patrol wants a look', () => {
+    const onWatchtower = vi.fn();
+    renderStrip({ current: 'watchtower', onWatchtower, watchtowerAlert: '1 needs a look' });
+    const tab = screen.getByRole('tab', { name: 'Watchtower, 1 needs a look', selected: true });
+    expect(tab.querySelector('[data-warn]')).not.toBeNull();
+    fireEvent.click(tab);
+    expect(onWatchtower).toHaveBeenCalled();
   });
 
   it('shows the project each Quest works in', () => {

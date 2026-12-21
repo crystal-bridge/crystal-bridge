@@ -147,6 +147,14 @@ export function patrolStanding(patrol: ListedPatrol, runs: readonly PatrolRun[] 
   return 'on-watch';
 }
 
+/** What a Kingdom's Patrols want a look at, for its Watchtower tab, or nothing while they're all on their rounds. */
+export function patrolsAlert(state: PatrolsState): string | undefined {
+  const calm = new Set<PatrolStanding>(['on-watch', 'out']);
+  const count = state.patrols.filter((patrol) => !calm.has(patrolStanding(patrol, state.runs[patrol.id]))).length;
+  if (count === 0) return undefined;
+  return `${count} ${count === 1 ? 'needs' : 'need'} a look`;
+}
+
 /** "in 20m", "in 4h 50m", "in 3d": how long until a Patrol's next run. */
 export function untilText(at: number, now: number): string {
   if (at <= now) return 'due now';

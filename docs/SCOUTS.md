@@ -236,7 +236,7 @@ needs nothing from you.
 
 ## Read the Board: what it shows
 
-Each Board has a pinned tab in its Kingdom's tab strip, between the Castle and the Quests, like a browser's pinned tab:
+Each Board has a pinned tab in its Kingdom's tab strip, between the Kingdom's own pages (Castle, Library, Watchtower) and the Quests, like a browser's pinned tab:
 an icon with the Board's name in a tooltip, a count of new items, or an amber dot instead of the count when its Scout is
 paused or its `scout.json` doesn't load. The icon is the manifest's `icon`, one of `mail`, `pull-request`, `issue`,
 `forum`, `calendar`, `bell`, `news`, `checklist`, `ticket`, `chart`, `release` and `package`; any other name, a

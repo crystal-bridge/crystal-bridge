@@ -7,6 +7,7 @@ import {
   changePatrol,
   draftPatrol,
   markPatrolRun,
+  patrolsAlert,
   patrolStanding,
   previewPatrol,
   runPatrolNow,
@@ -29,6 +30,31 @@ const manifest = {
   quest: { project: '~/code/app', promptText: 'Sweep.' },
 } as ListedPatrol['manifest'];
 const patrol = (extra: Partial<ListedPatrol> = {}): ListedPatrol => ({ id: 'sweep', manifest, ...extra });
+
+describe('patrolsAlert', () => {
+  const state = (patrols: ListedPatrol[], runs: Record<string, PatrolRun[]> = {}) => ({
+    patrols,
+    runs,
+    editable: true,
+    loaded: true,
+  });
+
+  it('says nothing while every Patrol is on its rounds', () => {
+    expect(patrolsAlert(state([]))).toBeUndefined();
+    expect(patrolsAlert(state([patrol()], { sweep: [run({ outcome: 'running' })] }))).toBeUndefined();
+  });
+
+  it('counts the Patrols that are stood down, failing, broken or waiting on you', () => {
+    expect(patrolsAlert(state([patrol({ failures: 1 })]))).toBe('1 needs a look');
+    expect(
+      patrolsAlert(
+        state([patrol(), { id: 'broken', error: 'no' }, patrol({ id: 'down', paused: 'paused by hand' })], {
+          sweep: [run({ outcome: 'needs-you' })],
+        }),
+      ),
+    ).toBe('3 need a look');
+  });
+});
 
 function fakeHub() {
   const listeners = new Set<(frame: PatrolsFrame) => void>();

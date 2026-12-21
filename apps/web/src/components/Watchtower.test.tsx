@@ -161,6 +161,12 @@ describe('Watchtower', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('says so on its own page when the Kingdom has no Patrols and none can be made here', () => {
+    render(<Watchtower state={state([])} now={NOW} page />);
+    expect(screen.getByRole('region', { name: 'Watchtower' })).toBeTruthy();
+    expect(screen.getByText(/No Patrols yet/)).toBeTruthy();
+  });
+
   it('brings a Patrol’s runs into view when they open, since they open below every card', () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
