@@ -737,7 +737,9 @@ function Details({
       {repeats && <p className="text-xs text-neutral-500 dark:text-neutral-400">{repeats}</p>}
       {entry.outcome && <p className={text}>{patrolOutcomeWord(entry.outcome).themed}</p>}
       {entry.project && (
-        <p className="truncate font-mono text-xs text-neutral-500 dark:text-neutral-400">{entry.project}</p>
+        <p className="max-h-24 overflow-y-auto break-all font-mono text-xs text-neutral-500 dark:text-neutral-400">
+          {entry.project}
+        </p>
       )}
       {event?.notes && <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words">{event.notes}</p>}
       {event?.by === 'quest' && (

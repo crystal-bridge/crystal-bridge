@@ -13,7 +13,7 @@ import {
   type QuestTitledPayload,
 } from '@crystal-bridge/protocol';
 import { z } from 'zod';
-import { type EventAsk, EventInputShape } from './events.js';
+import { EventAsk } from './events.js';
 
 /**
  * The documented `--permission-prompt-tool` decision shape: a single text content
@@ -291,7 +291,7 @@ function buildMcpServer(
   }
 
   if (onEvent) {
-    server.registerTool('event', { description: EVENT_DESCRIPTION, inputSchema: EventInputShape }, async (args) => {
+    server.registerTool('event', { description: EVENT_DESCRIPTION, inputSchema: EventAsk }, async (args) => {
       const result = onEvent(session, args);
       return result.ok
         ? { content: [{ type: 'text' as const, text: `Added event ${result.id}, first on ${result.first}.` }] }

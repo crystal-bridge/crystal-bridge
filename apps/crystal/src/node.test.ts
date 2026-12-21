@@ -1382,11 +1382,22 @@ describe('startNode', () => {
     it('passes on an event a Quest adds, in its stream, with a new id', async () => {
       const { crystal, conn, session } = await startQuest();
       const result = crystal.addEvent(session, { title: 'Trip', start: '2027-03-02', days: 2 });
-      expect(result).toMatchObject({ ok: true, first: 'Tuesday 2027-03-02, all day' });
+      expect(result).toMatchObject({ ok: true, first: 'Tuesday 2027-03-02, for 2 days, once' });
       expect(await waitForFrame(conn, (frame) => frame.type === 'calendar.added')).toMatchObject({
         session,
         payload: { id: (result as { id: string }).id, title: 'Trip', notes: '', when: { date: '2027-03-02', days: 2 } },
       });
+    });
+
+    it('takes a time as one in the Kingdom’s own zone', async () => {
+      const { crystal, session } = await startQuest();
+      const ask = { title: 'Dentist', start: '2027-01-05T09:30' };
+      vi.stubEnv('TZ', 'Asia/Tokyo');
+      try {
+        expect(crystal.addEvent(session, ask)).toMatchObject({ first: expect.stringContaining('09:30 (Asia/Tokyo)') });
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('refuses one for a Quest it doesn’t run, and one the Calendar couldn’t show, sending nothing', async () => {

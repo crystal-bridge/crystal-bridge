@@ -36,7 +36,7 @@ When a turn ends with steps only you can take, the Quest can leave them as **Err
 stays until you tick it off, from any device. See [Errands](ERRANDS.md).
 
 Each Kingdom has a **Calendar** for what you plan to work on, with the times its Patrols set out shown beside your
-events. See [The Calendar](CALENDAR.md).
+events. Ask a Quest to put something on it and it does. See [The Calendar](CALENDAR.md).
 
 Every finished turn also leaves a turn record on the hub, and a Quest can write **Deeds**, lines about what it achieved,
 during a turn and when you close it. The Castle's Deeds feed lists them day by day. See [Deeds](DEEDS.md).

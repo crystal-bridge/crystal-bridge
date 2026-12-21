@@ -677,6 +677,18 @@ describe('the event tool', () => {
     ]);
   });
 
+  it('refuses a name it doesn’t know, rather than add an event without it', async () => {
+    for (const extra of [{ rule: 'FREQ=WEEKLY' }, { end: '2027-01-05T17:00' }, { color: 'red' }]) {
+      const refused = await client.callTool({
+        name: 'event',
+        arguments: { title: 'x', start: '2027-01-05T09:00', ...extra },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain(Object.keys(extra)[0]);
+    }
+    expect(asked).toEqual([]);
+  });
+
   it('turns a refusal into an error the Quest can read', async () => {
     refusal = 'that repeat never comes round, or not for decades';
     const refused = await client.callTool({ name: 'event', arguments: { title: 'x', start: '2027-01-05' } });

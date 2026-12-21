@@ -25,12 +25,16 @@ Tuesday morning for the release". It uses Crystal's `event` tool, which takes a 
 length, a repeat, notes, a project folder and a colour. A time without a zone is in the Kingdom's own. The chat then shows
 a line with the event's title, and when it's first on inside.
 
-- Adding an event never asks for approval, as with an Errand. A Quest adds only when asked, and at most 10 a turn.
+- Adding an event never asks for approval, as with an Errand. A Quest is told to add only when you ask, and can add at
+  most 10 a turn.
 - A Quest can't read, change or remove events. You do that on the Calendar tab.
 - An event the Calendar can't show, such as a repeat it doesn't take, is refused with the reason, so the Quest can fix it.
-- A Quest started before this release doesn't know to use the tool unless you name it: `mcp__crystal__event`.
+- When the Calendar is full (the limits are below), the event is left out though the Quest says it added one. The hub's log
+  has the reason.
+- A Quest started before this release, adopted, or forked from either, doesn't know to use the tool unless you name it: `mcp__crystal__event`.
 
-A [Patrol](PATROLS.md) that starts a Quest can do the same: have its prompt say what belongs on the Calendar.
+A [Patrol](PATROLS.md)'s Quest can add events too. As it can't see what's there already, have it add only what's new since
+its last run, or a repeating Patrol adds the same event each time.
 
 ## What's on it
 
