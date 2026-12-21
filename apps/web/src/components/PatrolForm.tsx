@@ -32,6 +32,7 @@ import { browserZone, runTime } from '../patrols.js';
 import { Icon } from '../theme/icons.js';
 import { w } from '../theme/words.js';
 import { ProjectPicker } from './ProjectPicker.js';
+import { focusRing, NumberField, WeekdayPicks } from './ScheduleFields.js';
 import { ThemedSelect } from './ThemedSelect.js';
 
 export interface PatrolFormProps {
@@ -109,48 +110,6 @@ function zones(): string[] {
   }
 }
 
-/** A visible ring on a styled label whose input is hidden, as ProjectsView's pickers do. */
-const focusRing = 'has-focus-visible:ring-2 has-focus-visible:ring-sky-500';
-
-/** A count that can be cleared and retyped: the draft takes each whole number typed, and a blank goes back on blur. */
-function NumberField({
-  id,
-  label,
-  value,
-  max,
-  className,
-  onChange,
-}: {
-  id?: string;
-  label?: string;
-  value: number;
-  max: number;
-  className: string;
-  onChange: (value: number) => void;
-}) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => {
-    setText((typed) => (Number(typed) === value ? typed : String(value)));
-  }, [value]);
-  return (
-    <input
-      id={id}
-      aria-label={label}
-      type="number"
-      min={1}
-      max={max}
-      className={className}
-      value={text}
-      onChange={(event) => {
-        setText(event.target.value);
-        const typed = Number(event.target.value);
-        if (Number.isInteger(typed) && typed >= 1 && typed <= max) onChange(typed);
-      }}
-      onBlur={() => setText(String(value))}
-    />
-  );
-}
-
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
@@ -200,30 +159,7 @@ function RepeatFields({ repeat, onChange }: { repeat: RepeatDraft; onChange: (re
           </>
         )}
       </div>
-      {repeat.every === 'week' && (
-        <fieldset className="flex flex-wrap gap-1">
-          <legend className="sr-only">Days</legend>
-          {WEEKDAYS.map((day) => {
-            const on = repeat.days.includes(day.value);
-            return (
-              <label
-                key={day.value}
-                className={`cursor-pointer rounded border px-2 py-0.5 text-xs ${focusRing} ${on ? 'border-violet-500 bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200' : 'border-neutral-300 dark:border-neutral-700'}`}
-              >
-                <input
-                  type="checkbox"
-                  className="sr-only"
-                  checked={on}
-                  onChange={() =>
-                    set({ days: on ? repeat.days.filter((one) => one !== day.value) : [...repeat.days, day.value] })
-                  }
-                />
-                {day.label}
-              </label>
-            );
-          })}
-        </fieldset>
-      )}
+      {repeat.every === 'week' && <WeekdayPicks days={repeat.days} onChange={(days) => set({ days })} />}
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`${id}-date`}>{anchored ? 'Counting from' : 'Starting'}</label>
         <input
