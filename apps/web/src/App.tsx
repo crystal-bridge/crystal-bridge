@@ -69,6 +69,7 @@ import { KingdomIcon } from './components/KingdomIcon.js';
 import { Inventory } from './components/Inventory.js';
 import { SessionPanel } from './components/SessionPanel.js';
 import { FileViewer, type FileViewState } from './components/FileViewer.js';
+import { libraryPathIn, readTome } from './library.js';
 import { FileOpenContext } from './components/markdown.js';
 import { sessionInfo } from './info.js';
 import { beltFor, withBelt } from './belt.js';
@@ -749,6 +750,10 @@ export function App({ hub }: { hub: HubClient }) {
 
   // The read-only file viewer: one file at a time, of a Quest on screen; its Kingdom reads it through the hub.
   const [fileView, setFileView] = useState<FileViewState | null>(null);
+  /** The file last asked for, so an answer that comes after it was closed or replaced doesn't move the page. */
+  const fileAsked = useRef<FileViewState | null>(null);
+  /** A Quest's Library as of the last draw, for the openers, which outlive it. */
+  const questLibrary = useRef<(session: string) => ReturnType<typeof scrollLibrary>>(() => undefined);
   // One stable opener per Quest: it's context for every message, and a new function each render would redraw them all.
   const openers = useRef(new Map<string, (path: string) => void>());
   const openFileFor = useCallback(
@@ -757,14 +762,30 @@ export function App({ hub }: { hub: HubClient }) {
       if (!opener) {
         opener = (path: string) => {
           setFocusedPane(session);
-          setFileView({ session, requested: path });
-          void hub
-            .readFile(session, path)
-            .then((reply) =>
-              setFileView((current) =>
-                current && current.session === session && current.requested === path ? { ...current, reply } : current,
-              ),
-            );
+          const library = questLibrary.current(session);
+          const inLibrary = library && libraryPathIn(library.dir, path);
+          if (library && inLibrary?.sure) {
+            library.onOpen(inLibrary.path);
+            return;
+          }
+          const asked: FileViewState = { session, requested: path };
+          fileAsked.current = asked;
+          setFileView(asked);
+          void hub.readFile(session, path).then(async (reply) => {
+            // Not the Quest's file: a reply may have named a Tome by its path in the Library.
+            if (!reply.ok && library && inLibrary) {
+              const found = await readTome(library.node, inLibrary.path).then(
+                () => true,
+                () => false,
+              );
+              if (fileAsked.current !== asked) return;
+              if (found) {
+                library.onOpen(inLibrary.path);
+                return;
+              }
+            }
+            setFileView((current) => (current === asked ? { ...asked, reply } : current));
+          });
         };
         openers.current.set(session, opener);
       }
@@ -772,21 +793,26 @@ export function App({ hub }: { hub: HubClient }) {
     },
     [hub],
   );
-  const closeFile = useCallback(() => setFileView(null), []);
+  const closeFile = useCallback(() => {
+    fileAsked.current = null;
+    setFileView(null);
+  }, []);
   /** A Quest's Library, for its Scrolls: open one that lies in the Library as a Tome there. */
   const scrollLibrary = (session: string) => {
     const quest = sessions.find((one) => one.id === session);
     const dir = quest && libraries[quest.node];
     if (!quest || dir === undefined) return undefined;
     return {
+      node: quest.node,
       dir,
       cwd: quest.cwd,
       onOpen: (path: string) => {
-        setFileView(null);
+        closeFile();
         showLibrary(quest.node, path);
       },
     };
   };
+  questLibrary.current = scrollLibrary;
   const viewing = fileView && (fileView.session === shown || fileView.session === splitShown) ? fileView : null;
   const fileViewer = viewing ? (
     <FileViewer

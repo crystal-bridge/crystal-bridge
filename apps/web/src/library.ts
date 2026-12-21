@@ -163,6 +163,31 @@ export function libraryPathOf(dir: string, cwd: string, path: string): string | 
   return inside.split('/').some((part) => part === '..' || part === '.' || part === '') ? undefined : inside;
 }
 
+/** The home folder a Kingdom's path is under, for reading `~`: the page only knows the paths a Kingdom gives. */
+const HOME = /^(?:\/home\/[^/]+|\/Users\/[^/]+|\/root|[a-z]:\/Users\/[^/]+)(?=\/)/i;
+
+/**
+ * Where a path written in a Quest's reply may sit in its Kingdom's Library. One written in full (absolute, or from `~`)
+ * under the Library folder is `sure`. A relative one is only a guess, as it may name a file of the Quest's own folder:
+ * the caller asks the Kingdom.
+ */
+export function libraryPathIn(dir: string, path: string): { path: string; sure: boolean } | undefined {
+  const folder = dir.replace(/\\/g, '/').replace(/\/+$/, '');
+  let asked = path.replace(/\\/g, '/');
+  if (asked.startsWith('~/')) {
+    const home = HOME.exec(folder)?.[0];
+    if (!home) return undefined;
+    asked = home + asked.slice(1);
+  }
+  const sure = asked.startsWith('/') || /^[a-z]:\//i.test(asked);
+  const inside = sure
+    ? asked.startsWith(`${folder}/`)
+      ? libraryPathOf(folder, folder, asked.slice(folder.length + 1))
+      : undefined
+    : libraryPathOf(folder, folder, asked);
+  return inside === undefined ? undefined : { path: inside, sure };
+}
+
 const RECENT_MAX = 10;
 const recentKey = (node: string) => `crystal-bridge.library-recent.${node}`;
 
