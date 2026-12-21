@@ -588,8 +588,7 @@ export class InteractiveSession extends EventEmitter {
     // Extra folders go in the settings, not `--add-dir`: by CLI 2.1.329 the interactive CLI stops on a trust prompt for
     // each `--add-dir` folder, with "No, exit" chosen (#297). The documented setting grants the same access, unasked.
     const addDirs = this.opts.addDirs ?? [];
-    // With Crystal's MCP server comes its title tool (#287) and errand tool (#288), allowed up front so
-    // naming the Quest or leaving an Errand never asks.
+    // With Crystal's MCP server come its tools a Quest calls without asking (`QUEST_TOOLS`), allowed up front.
     const allow = this.opts.permissionUrl ? [...QUEST_TOOLS] : [];
     const permissions =
       allow.length || addDirs.length

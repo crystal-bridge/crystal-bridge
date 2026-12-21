@@ -1,8 +1,7 @@
 # The Calendar
 
 Each Kingdom has a Calendar: events you or a Quest put there, with the Kingdom's Patrols beside them. The hub keeps it,
-so it answers while the Kingdom is offline. Quests can't add to it yet:
-the tool for that is still to come.
+so it answers while the Kingdom is offline.
 
 ## The Calendar tab
 
@@ -18,6 +17,20 @@ On a computer or tablet, the calendar icon beside the Watchtower's opens it, in 
 
 Times show in your browser's time zone, and weeks start on the day your browser's language says. The phone has no
 Calendar tab yet.
+
+## Asking a Quest
+
+Ask any Quest to put something on the Calendar: "add the certificate's expiry to my Calendar", or "block two hours every
+Tuesday morning for the release". It uses Crystal's `event` tool, which takes a title and a start, and if you want them a
+length, a repeat, notes, a project folder and a colour. A time without a zone is in the Kingdom's own. The chat then shows
+a line with the event's title, and when it's first on inside.
+
+- Adding an event never asks for approval, as with an Errand. A Quest adds only when asked, and at most 10 a turn.
+- A Quest can't read, change or remove events. You do that on the Calendar tab.
+- An event the Calendar can't show, such as a repeat it doesn't take, is refused with the reason, so the Quest can fix it.
+- A Quest started before this release doesn't know to use the tool unless you name it: `mcp__crystal__event`.
+
+A [Patrol](PATROLS.md) that starts a Quest can do the same: have its prompt say what belongs on the Calendar.
 
 ## What's on it
 

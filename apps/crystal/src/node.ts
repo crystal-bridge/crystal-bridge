@@ -66,6 +66,7 @@ import {
   type QuestTitledPayload,
   MAX_DEEDS_PER_TURN,
   MAX_ERRANDS_PER_TURN,
+  MAX_EVENTS_PER_TURN,
   MAX_TALLY_LINK,
   MAX_TALLY_PRS,
   lootPath,
@@ -78,7 +79,8 @@ import { readSessionFile } from './files.js';
 import type { Closing } from './closing.js';
 import type { Library } from './library.js';
 import type { LibraryChange } from './libraryWatch.js';
-import type { PermissionDecision, PermissionRequest } from './permissions.js';
+import { type EventAsk, eventFrom } from './events.js';
+import type { EventAnswer, PermissionDecision, PermissionRequest } from './permissions.js';
 import type { ReplayEvent } from './transcripts.js';
 import type { ClaudeSessionEvent } from './session.js';
 import type { ActResult, QuestStart } from './scouts.js';
@@ -253,6 +255,8 @@ export interface CrystalNode {
     session: string,
     deed: { deed: string; detail?: string },
   ): { ok: true; id: string } | { ok: false; reason: string };
+  /** Passes on an event a Quest adds to the Calendar (the `event` tool), at most 10 a turn, or says why not. */
+  addEvent(session: string, ask: EventAsk): EventAnswer;
   /**
    * Closes every session, stops reconnecting and closes the socket. Resolves once the sessions' processes have
    * stopped (each engine escalates to SIGTERM after its grace period), or after `CLOSE_WAIT_MS` regardless, so a
@@ -379,6 +383,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
   /** Errands each Quest has left this turn; in memory only, counted again once the turn or process ends. */
   const errandsThisTurn = new Map<string, number>();
   const deedsThisTurn = new Map<string, number>();
+  const eventsThisTurn = new Map<string, number>();
   /** Each Quest's Loot and Trophies so far this turn, by the shared rules, for its `turn.tally`. */
   const turnLoot = new Map<string, { files: Set<string>; prs: Set<string> }>();
   /**
@@ -568,6 +573,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
       if (event.type === 'turn.finished' || event.type === 'session.ended') {
         errandsThisTurn.delete(sessionId);
         deedsThisTurn.delete(sessionId);
+        eventsThisTurn.delete(sessionId);
       }
       if (event.type === 'turn.tally') {
         sendTally(sessionId, event.payload.files);
@@ -1462,6 +1468,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
     patrolQuests.clear();
     errandsThisTurn.clear();
     deedsThisTurn.clear();
+    eventsThisTurn.clear();
     turnLoot.clear();
     finishedLoot.clear();
     const stopping: Promise<void>[] = [];
@@ -1608,6 +1615,23 @@ export function startNode(options: StartNodeOptions): CrystalNode {
     return { ok: true, id };
   }
 
+  function addEvent(session: string, ask: EventAsk): EventAnswer {
+    if (!holds(session)) return { ok: false, reason: 'This session is not running on this node.' };
+    const added = eventsThisTurn.get(session) ?? 0;
+    if (added >= MAX_EVENTS_PER_TURN) {
+      return {
+        ok: false,
+        reason: `A Quest may add at most ${MAX_EVENTS_PER_TURN} events in one turn; say the rest in your reply.`,
+      };
+    }
+    const read = eventFrom(ask, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (!read.ok) return read;
+    const id = randomUUID();
+    sendEnvelope(session, 'calendar.added', { id, ...read.event });
+    eventsThisTurn.set(session, added + 1);
+    return { ok: true, id, first: read.first };
+  }
+
   return {
     handlePermissionRequest,
     status,
@@ -1628,6 +1652,7 @@ export function startNode(options: StartNodeOptions): CrystalNode {
     titleQuest,
     leaveErrand,
     recordDeed,
+    addEvent,
     close,
   };
 }

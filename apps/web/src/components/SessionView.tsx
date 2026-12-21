@@ -53,12 +53,14 @@ import { PromptBox } from './PromptBox.js';
 import {
   chatItems,
   DeedLine,
+  EventLine,
   ErrandLine,
   type ErrandTally,
   errandTally,
   HelperBackLine,
   isAgentCall,
   isDeedCall,
+  isEventCall,
   isErrandCall,
   isSummonStart,
   isTitleCall,
@@ -291,6 +293,7 @@ function Item({
       if (isSummonStart(item)) return <SummonLine tool={item} manifest={manifest} />;
       if (isTitleCall(item)) return <TitleLine tool={item} manifest={manifest} />;
       if (isDeedCall(item)) return <DeedLine tool={item} manifest={manifest} />;
+      if (isEventCall(item)) return <EventLine tool={item} />;
       if (isErrandCall(item)) return <ErrandLine tool={item} tally={errands} session={session} />;
       return <ToolCard tool={item} manifest={manifest} />;
     case 'helper-back':

@@ -10,6 +10,8 @@ import {
   errandsLeftLine,
   errandsWaitLine,
   errandWords,
+  eventAddedLine,
+  eventRefusedLine,
   helperLine,
   summonLine,
   titledLine,
@@ -278,8 +280,13 @@ export function isDeedCall(tool: ToolItem): boolean {
   return tool.name === 'mcp__crystal__deed';
 }
 
+/** Whether a tool call is a Quest adding to the Calendar with Crystal's `event` tool. */
+export function isEventCall(tool: ToolItem): boolean {
+  return tool.name === 'mcp__crystal__event';
+}
+
 /**
- * Whether a call only loads Crystal's own tools (`title`, `errand`, `deed`). The CLI defers MCP tools, so a Quest makes this
+ * Whether a call only loads Crystal's own tools (`title`, `errand`, `deed`, `event`). The CLI defers MCP tools, so a Quest makes this
  * search before it names itself or leaves an Errand; the chat leaves it out, as it adds nothing to the lines that follow.
  */
 export function isCrystalSearch(tool: ToolItem): boolean {
@@ -291,7 +298,12 @@ export function isCrystalSearch(tool: ToolItem): boolean {
 }
 
 /** Crystal's tools whose calls the chat draws as their own lines, so the search that loads them can go. */
-const LINED_TOOLS = new Set(['mcp__crystal__title', 'mcp__crystal__errand', 'mcp__crystal__deed']);
+const LINED_TOOLS = new Set([
+  'mcp__crystal__title',
+  'mcp__crystal__errand',
+  'mcp__crystal__deed',
+  'mcp__crystal__event',
+]);
 
 /** What a turn's errand calls came to: how many left an Errand, their titles in order, and why the others were refused. */
 export interface ErrandTally {
@@ -394,6 +406,22 @@ export function DeedLine({ tool }: { tool: ToolItem; manifest?: HeroManifest | u
       ko={refused}
       suffix={!refused && deed !== '' ? deed : undefined}
       body={refused ? (tool.output ?? '') : (str(input.detail) ?? '')}
+    />
+  );
+}
+
+/** A Quest added an event, as one line with its title after it; when it is, or why it was refused, folded inside. */
+export function EventLine({ tool }: { tool: ToolItem }) {
+  const title = (isObj(tool.input) && str(tool.input.title)) || undefined;
+  const chip = failureChip(tool);
+  return (
+    <GameLine
+      line={chip ? eventRefusedLine() : eventAddedLine()}
+      mark={<Icon name="calendar" size={20} />}
+      chip={chip}
+      ko={!!chip}
+      suffix={chip ? undefined : title}
+      body={tool.output ?? ''}
     />
   );
 }

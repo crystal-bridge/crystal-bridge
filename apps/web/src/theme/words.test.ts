@@ -24,6 +24,8 @@ import {
   patrolStandingWord,
   deedRecordedLine,
   deedRefusedLine,
+  eventAddedLine,
+  eventRefusedLine,
   closingLine,
   questStandingWord,
   recordDeedsChoice,
@@ -371,6 +373,13 @@ describe('Quest titles (#287)', () => {
     expect(deedRecordedLine(CRYSTAL).themed).toBe('A new Deed is recorded in the annals of the Kingdom.');
     expect(deedRecordedLine(CLASSIC).themed).toBe('Outcome recorded.');
     expect(deedRefusedLine(CRYSTAL).themed).toBe('Your Quest couldn’t record a Deed.');
+  });
+
+  it('says an event was added to the Calendar', () => {
+    expect(eventAddedLine(CRYSTAL).themed).toBe('Your Quest marked the Calendar.');
+    expect(eventAddedLine(CLASSIC).themed).toBe('Added to the Calendar.');
+    expect(eventRefusedLine(CRYSTAL).themed).toBe('Your Quest couldn’t mark the Calendar.');
+    expect(eventRefusedLine(CLASSIC).themed).toBe('Adding to the Calendar failed');
   });
 
   it('says how the call at Close went', () => {
