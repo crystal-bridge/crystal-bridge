@@ -16,9 +16,10 @@ export interface TipProps {
   className?: string;
   /**
    * Opens beside the anchor, fixed to the screen, for an anchor inside a scrolling panel, which would clip a tooltip
-   * below it. `align` doesn't apply.
+   * below it. `align` doesn't apply. `under` opens just below it instead, for a row of icons a tooltip at the side would
+   * cover.
    */
-  beside?: boolean;
+  beside?: boolean | 'under';
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }
 
@@ -34,7 +35,11 @@ export function Tip({ text, align = 'center', className = 'inline-flex', beside 
   const [place, setPlace] = useState<CSSProperties>();
   // Screen coordinates are only good for this hover, so they're taken as it starts. In the lower half it opens upward.
   const measure = (anchor: HTMLElement) => {
-    const { top, bottom, right } = anchor.getBoundingClientRect();
+    const { top, bottom, left, right } = anchor.getBoundingClientRect();
+    if (beside === 'under') {
+      setPlace({ left, top: bottom + GAP });
+      return;
+    }
     const height = window.innerHeight;
     setPlace(top > height / 2 ? { left: right + GAP, bottom: height - bottom } : { left: right + GAP, top });
   };

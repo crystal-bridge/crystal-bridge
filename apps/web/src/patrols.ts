@@ -147,6 +147,30 @@ export function patrolStanding(patrol: ListedPatrol, runs: readonly PatrolRun[] 
   return 'on-watch';
 }
 
+/** The Watchtower's green, on its tab. */
+export const WATCHTOWER_TONE = { bar: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-400' } as const;
+
+/** Why a Kingdom's Watchtower tab carries a dot; `waiting` when a Patrol's Quest waits on you, which is drawn in blue. */
+export interface PatrolsAlert {
+  text: string;
+  waiting: boolean;
+}
+
+/**
+ * What a Kingdom's Patrols want a look at, or nothing while they're all on their rounds. A `patrol.json` that no longer
+ * loads counts even while its last good one runs, since the edit isn't in effect.
+ */
+export function patrolsAlert(state: PatrolsState): PatrolsAlert | undefined {
+  const calm = new Set<PatrolStanding>(['on-watch', 'out']);
+  const standings = state.patrols.map((patrol) => {
+    const standing = patrolStanding(patrol, state.runs[patrol.id]);
+    return calm.has(standing) && patrol.error ? 'broken' : standing;
+  });
+  const count = standings.filter((standing) => !calm.has(standing)).length;
+  if (count === 0) return undefined;
+  return { text: `${count} ${count === 1 ? 'needs' : 'need'} a look`, waiting: standings.includes('waiting') };
+}
+
 /** "in 20m", "in 4h 50m", "in 3d": how long until a Patrol's next run. */
 export function untilText(at: number, now: number): string {
   if (at <= now) return 'due now';

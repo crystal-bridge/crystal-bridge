@@ -85,7 +85,8 @@ Library, the Scroll offers **Open in the Library**, so the two never look like d
 
 ## Walk the aisles: in the app
 
-Each Kingdom with a Library gets a **Library tab**, a reading room, always right after its Castle tab:
+Each Kingdom with a Library gets a **Library tab**, a reading room, always right after its Castle tab. Like a
+browser's pinned tab, it shows only its icon, with the name in a tooltip:
 
 - **On the left,** a quick-open box (Ctrl or Cmd+K), the Tomes you read last, and the folder as a tree under the Tomes
   heading.

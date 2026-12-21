@@ -1969,7 +1969,7 @@ describe('App Library (#290)', () => {
     },
   };
 
-  function serve(withLibrary: boolean) {
+  function serve(withLibrary: boolean, patrols?: object) {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -1984,13 +1984,15 @@ describe('App Library (#290)', () => {
                     { node: 'node-a', engines: ['claude'], ...(withLibrary ? { library: { dir: '/m/library' } } : {}) },
                     { node: 'node-b', engines: ['claude'] },
                   ]
-                : at.pathname === '/api/nodes/node-a/library'
-                  ? listing
-                  : at.pathname === '/api/nodes/node-a/library/tome'
-                    ? opsTome
-                    : at.pathname === '/api/nodes/node-a/library/backlinks'
-                      ? { backlinks: [] }
-                      : [];
+                : at.pathname === '/api/nodes/node-a/patrols' && patrols
+                  ? patrols
+                  : at.pathname === '/api/nodes/node-a/library'
+                    ? listing
+                    : at.pathname === '/api/nodes/node-a/library/tome'
+                      ? opsTome
+                      : at.pathname === '/api/nodes/node-a/library/backlinks'
+                        ? { backlinks: [] }
+                        : [];
         return new Response(JSON.stringify(body), { status: 200 });
       }),
     );
@@ -2003,6 +2005,21 @@ describe('App Library (#290)', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it('gives a Kingdom that takes Patrols a Watchtower tab, whose view survives a reload', async () => {
+    serve(false, { patrols: [], editable: true });
+    window.history.replaceState(null, '', '/#/k/node-a');
+    await renderApp();
+    const strip = screen.getByRole('tablist', { name: 'Quests' });
+    fireEvent.click(await within(strip).findByRole('tab', { name: 'Watchtower' }));
+    expect(window.location.hash).toBe('#/k/node-a/w');
+    expect(await screen.findByRole('button', { name: /New Patrol/ })).toBeTruthy();
+
+    cleanup();
+    await renderApp();
+    expect(await screen.findByRole('tab', { name: 'Watchtower', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /New Patrol/ })).toBeTruthy();
   });
 
   it('gives a Kingdom with a Library its tab, whose view survives a reload, and Back returns to the Castle', async () => {
@@ -2077,5 +2094,106 @@ describe('App Library (#290)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open in the Library' }));
     expect(window.location.hash).toBe('#/k/node-a/l/notes/Ops.md');
     expect(await screen.findByRole('tab', { name: /Library/, selected: true })).toBeTruthy();
+  });
+});
+
+describe('App Watchtower', () => {
+  const RUN = '33333333-3333-4333-8333-333333333333';
+  const schedule = { cron: '0 3 * * *', timezone: 'UTC' };
+  const backup = { id: 'backup', manifest: { name: 'Backup check', schedule, script: { command: ['./check.sh'] } } };
+  const scout = {
+    id: 'quests',
+    fresh: 0,
+    manifest: {
+      name: 'Quest Board',
+      schedule,
+      collect: { command: ['./collect.sh'] },
+      view: 'list',
+      actions: { fix: { kind: 'quest', label: 'Fix it', prompt: 'fix.md', project: '~/code/app' } },
+      defaults: ['fix'],
+    },
+  };
+  const board = {
+    scout: 'quests',
+    runs: [],
+    items: [{ id: '1', title: 'Flaky retry loop', state: 'seen', firstSeen: 0, changedAt: 0 }],
+  };
+  const posted: string[] = [];
+
+  function serve(patrols: object) {
+    posted.length = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') posted.push(url);
+        const path = new URL(url, 'http://hub').pathname;
+        const answers: Record<string, unknown> = {
+          '/api/sessions': sessions,
+          '/api/nodes': ['node-b', 'node-a'],
+          '/api/nodes/node-b/patrols': patrols,
+          '/api/nodes/node-b/patrols/backup': {
+            runs: [{ id: RUN, startedAt: 1, trigger: 'schedule', outcome: 'failed' }],
+          },
+          '/api/nodes/node-b/scouts': { scouts: [scout] },
+          '/api/nodes/node-b/scouts/quests': board,
+          '/api/nodes/node-b/deeds': {
+            deeds: [
+              { id: `run:${RUN}`, kind: 'run', at: Date.now() - 1000, patrol: 'backup', run: RUN, outcome: 'failed' },
+            ],
+          },
+        };
+        const drafted = init?.method === 'POST' && path.endsWith('/draft');
+        const body = drafted
+          ? { draft: { project: '~/code/app', promptText: 'Fix the loop.' } }
+          : (answers[path] ?? []);
+        return new Response(JSON.stringify(body), { status: 200 });
+      }),
+    );
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/#/k/node-b');
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('runs a Patrol from the wide copy, leaves the phone’s read-only, and marks the tab', async () => {
+    serve({ patrols: [{ ...backup, failures: 1 }], editable: false });
+    await renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Watchtower, 1 needs a look' }));
+    const [wide, phone] = screen.getAllByRole('region', { name: 'Watchtower' });
+    expect(wide!.parentElement!.className).toBe('hidden md:block');
+    expect(phone!.parentElement!.className).toBe('md:hidden');
+    expect(within(phone!).queryByRole('button', { name: /Run now|Pause|Delete/ })).toBeNull();
+    fireEvent.click(within(wide!).getByRole('button', { name: /Run now/ }));
+    await waitFor(() => expect(posted).toContain('/api/nodes/node-b/patrols/backup/run'));
+  });
+
+  it('has no Watchtower tab on a Kingdom with no Patrols that takes none from the app', async () => {
+    serve({ patrols: [], editable: false });
+    await renderApp();
+    await screen.findByRole('tab', { name: 'Quest Board' });
+    expect(screen.queryByRole('tab', { name: /Watchtower/ })).toBeNull();
+  });
+
+  it('opens a run from the Deeds feed, and afterwards still opens a Board’s draft', async () => {
+    serve({ patrols: [backup], editable: true });
+    await renderApp();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Run log' }))[0]!);
+    expect(window.location.hash).toBe('#/k/node-b/w');
+    expect((await screen.findAllByRole('region', { name: 'Backup check runs' })).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Quest Board' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Patrol this: Fix it' }))[0]!);
+    await screen.findByDisplayValue('Fix the loop.');
+    // Settled: the form's first render comes before the effects that could close it again.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByDisplayValue('Fix the loop.')).toBeTruthy();
+    expect(window.location.hash).toBe('#/k/node-b/w');
+    expect(screen.queryByRole('region', { name: 'Backup check runs' })).toBeNull();
   });
 });

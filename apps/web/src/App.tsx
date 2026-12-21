@@ -62,6 +62,7 @@ import { classXp, kingdomLevels, LevelContext, levelFor, type QuestXp } from './
 import type { NodeUsageRow } from './components/NodeUsage.js';
 import { QuestStrip } from './components/QuestStrip.js';
 import { LibraryRoom } from './components/LibraryRoom.js';
+import { Watchtower } from './components/Watchtower.js';
 import type { SearchHit } from './components/SearchResults.js';
 import type { SessionSummary } from './components/SessionList.js';
 import { FILE_ASIDE, SessionView } from './components/SessionView.js';
@@ -90,8 +91,10 @@ import {
   previewPatrol,
   runPatrolNow,
   savePatrol,
+  patrolsAlert,
   usePatrols,
 } from './patrols.js';
+import { useWide } from './media.js';
 import { closeDeedsOffer, useDeeds } from './deeds.js';
 import { addErrand, editErrand, errandsBySession, setErrandState, useErrandCounts, useErrands } from './errands.js';
 import { BoardPage } from './components/Board.js';
@@ -239,13 +242,8 @@ export function App({ hub }: { hub: HubClient }) {
     document.documentElement.style.setProperty('--prompt-text', text);
   }, [appearance]);
   // The main view: the Airship (Home), or inside the active Kingdom its Castle, the New Quest form, or a Quest.
-  const [page, setPage] = useState<'airship' | 'castle' | 'new' | 'board' | 'library'>(() =>
-    startRoute?.page === 'airship' ||
-    startRoute?.page === 'new' ||
-    startRoute?.page === 'board' ||
-    startRoute?.page === 'library'
-      ? startRoute.page
-      : 'castle',
+  const [page, setPage] = useState<'airship' | 'castle' | 'new' | 'board' | 'library' | 'watchtower'>(() =>
+    startRoute && startRoute.page !== 'quest' ? startRoute.page : 'castle',
   );
   // Where the Library is open, when the page is a Library: a Tome or a folder, or its top.
   // Kept with its Kingdom: another Kingdom shown in its place (that one went away) opens at its Library's top.
@@ -335,6 +333,7 @@ export function App({ hub }: { hub: HubClient }) {
   const circle = useCircle(hub, active ?? undefined);
   const scouts = useScouts(hub, active ?? undefined);
   const patrols = usePatrols(hub, active ?? undefined);
+  const wide = useWide();
   const errands = useErrands(hub, active ?? undefined);
   // The Deeds feed's project chip, per Kingdom and not stored, so it resets when you switch Kingdom.
   const [deedsProjects, setDeedsProjects] = useState<Record<string, string | undefined>>({});
@@ -352,8 +351,11 @@ export function App({ hub }: { hub: HubClient }) {
   const deeds = useDeeds(hub, active ?? undefined, deedsProject);
   const errandsPerQuest = useMemo(() => errandsBySession(errands.errands), [errands.errands]);
   const errandCounts = useErrandCounts(hub);
-  // "Patrol this" on a Board: the draft the Castle's Watchtower opens New Patrol from.
+  // A script run asked for from the Deeds feed: the Watchtower opens that Patrol's runs and scrolls to it.
+  const [patrolFocus, setPatrolFocus] = useState<{ node: string; patrol: string; run: string } | null>(null);
+  // "Patrol this" on a Board: the draft the Watchtower opens New Patrol from.
   const [patrolSeed, setPatrolSeed] = useState<{ node: string; seed: PatrolSeed } | null>(null);
+  const dropPatrolSeed = useCallback(() => setPatrolSeed(null), []);
   // Where you are now, so an answer that arrives after you've left can tell.
   const viewNow = useRef('');
   viewNow.current = `${active ?? ''}:${page}:${boardScout ?? ''}`;
@@ -1233,6 +1235,10 @@ export function App({ hub }: { hub: HubClient }) {
       )
     : [];
   const view = page === 'airship' ? 'airship' : shown ? 'quest' : page;
+  // One visit's worth: kept, it would open those runs again on Back, and over a Board's draft.
+  useEffect(() => {
+    if (view !== 'watchtower') setPatrolFocus(null);
+  }, [view]);
   const libraryPath = libraryAt?.node === active ? libraryAt.path : undefined;
   const pinnedBoards = active ? boardTabs(scouts, prefs.unpinned?.[active] ?? [], prefs.boardOrder?.[active]) : [];
 
@@ -1315,6 +1321,7 @@ export function App({ hub }: { hub: HubClient }) {
     if (view === 'airship') route = { page: 'airship' };
     else if (active && view === 'quest' && shown) route = { page: 'quest', node: active, session: shown };
     else if (active && view === 'new') route = { page: 'new', node: active };
+    else if (active && view === 'watchtower') route = { page: 'watchtower', node: active };
     else if (active && view === 'castle') route = { page: 'castle', node: active };
     else if (active && view === 'board' && boardScout) route = { page: 'board', node: active, scout: boardScout };
     else if (active && view === 'library')
@@ -1337,7 +1344,7 @@ export function App({ hub }: { hub: HubClient }) {
     }
     if (prefs.hidden.includes(route.node)) return;
     updatePrefs((prev) => ({ ...prev, active: route.node }));
-    setPage(route.page === 'new' || route.page === 'board' || route.page === 'library' ? route.page : 'castle');
+    setPage(route.page === 'quest' ? 'castle' : route.page);
     if (route.page === 'board') setBoardScout(route.scout);
     if (route.page === 'library') setLibraryAt({ node: route.node, path: route.path });
     setSelected(route.page === 'quest' ? route.session : null);
@@ -1477,6 +1484,7 @@ export function App({ hub }: { hub: HubClient }) {
           {view !== 'airship' && kingdom && (
             <QuestStrip
               castleName={kingdom.name}
+              look={looks[kingdom.id]}
               quests={tabs}
               current={shown ?? (page === 'board' ? 'castle' : page)}
               waiting={waitingIds}
@@ -1489,6 +1497,17 @@ export function App({ hub }: { hub: HubClient }) {
               onLibrary={
                 libraries[kingdom.id] !== undefined || view === 'library' ? () => showLibrary(kingdom.id) : undefined
               }
+              // As with the Library, kept while it shows.
+              onWatchtower={
+                view === 'watchtower' || (patrols.loaded && (patrols.patrols.length > 0 || (patrols.editable && wide)))
+                  ? () => {
+                      setPatrolFocus(null);
+                      setSelected(null);
+                      setPage('watchtower');
+                    }
+                  : undefined
+              }
+              watchtowerAlert={patrolsAlert(patrols)}
               onSelect={openQuest}
               onPutAway={putAwayQuest}
               onRename={(id, label) => void renameQuest(id, label)}
@@ -1693,7 +1712,7 @@ export function App({ hub }: { hub: HubClient }) {
                           node: kingdom.id,
                           seed: { ...draft, name: item.title, board: boardScout, ...(boardName ? { boardName } : {}) },
                         });
-                        setPage('castle');
+                        setPage('watchtower');
                       }
                     : undefined
                 }
@@ -1715,6 +1734,39 @@ export function App({ hub }: { hub: HubClient }) {
                 path={libraryPath}
                 onPath={(path) => setLibraryAt({ node: kingdom.id, path })}
               />
+            ) : view === 'watchtower' ? (
+              <div className="h-full overflow-y-auto py-4">
+                {/* Hidden rather than unmounted on a narrow screen, so a half-written form survives a turned tablet. */}
+                <div className="hidden md:block">
+                  <Watchtower
+                    key={kingdom.id}
+                    page
+                    state={patrols}
+                    now={now}
+                    onRun={(patrol) => runPatrolNow(kingdom.id, patrol)}
+                    onChange={(patrol, op) => changePatrol(kingdom.id, patrol, op)}
+                    onSave={(patrol, manifest) => savePatrol(kingdom.id, patrol, manifest)}
+                    onPreview={(schedule, signal) => previewPatrol(kingdom.id, schedule, signal)}
+                    onOpenQuest={openQuest}
+                    seed={patrolSeed?.node === kingdom.id ? patrolSeed.seed : undefined}
+                    onSeedUsed={dropPatrolSeed}
+                    projects={kingdomProjects}
+                    engines={engineLists.find((row) => row.node === kingdom.id)?.engines}
+                    focus={patrolFocus?.node === kingdom.id ? patrolFocus : undefined}
+                  />
+                </div>
+                {/* The phone shows Patrols read-only: its actions need their own design there. */}
+                <div className="md:hidden">
+                  <Watchtower
+                    key={kingdom.id}
+                    page
+                    state={patrols}
+                    now={now}
+                    onOpenQuest={openQuest}
+                    focus={patrolFocus?.node === kingdom.id ? patrolFocus : undefined}
+                  />
+                </div>
+              </div>
             ) : view === 'new' ? (
               <NewSession
                 key={`${kingdom.id}:${newCwd ?? ''}`}
@@ -1755,12 +1807,10 @@ export function App({ hub }: { hub: HubClient }) {
                 circle={circle}
                 scouts={scouts}
                 patrols={patrols}
-                onRunPatrol={(patrol) => runPatrolNow(kingdom.id, patrol)}
-                onChangePatrol={(patrol, op) => changePatrol(kingdom.id, patrol, op)}
-                onSavePatrol={(patrol, manifest) => savePatrol(kingdom.id, patrol, manifest)}
-                onPreviewPatrol={(schedule, signal) => previewPatrol(kingdom.id, schedule, signal)}
-                patrolSeed={patrolSeed?.node === kingdom.id ? patrolSeed.seed : undefined}
-                onPatrolSeedUsed={() => setPatrolSeed(null)}
+                onOpenRun={(patrol, run) => {
+                  setPatrolFocus({ node: kingdom.id, patrol, run });
+                  setPage('watchtower');
+                }}
                 projects={kingdomProjects}
                 errands={errands}
                 deeds={deeds}
