@@ -71,6 +71,10 @@ import {
   Engine,
   MAX_QUEST_TITLE,
   QuestTitle,
+  CalendarEventInput,
+  CalendarOnceChange,
+  type CalendarPage,
+  MAX_CALENDAR_DAYS,
   ErrandCreate,
   ErrandEdit,
   ErrandStateChange,
@@ -91,6 +95,7 @@ import {
   TomeVersion,
 } from '@crystal-bridge/protocol';
 import { type Authenticator, cookieHeader } from './auth.js';
+import { patrolEntries } from './calendar.js';
 import type { FirstRun } from './first-run.js';
 import type { CheckOutcome } from './cli-release.js';
 import type { LatestRelease } from './hub-release.js';
@@ -99,6 +104,7 @@ import { cleanHubName, type HubSettings } from './hub-settings.js';
 import { deedIdFor } from './deeds.js';
 import { createJoinCodes } from './join.js';
 import { isNodeId, type NodeRegistry } from './nodes.js';
+import { PATROL_RUNS_KEPT } from './patrols.js';
 import type { Pusher } from './push.js';
 import { BadEvent, type SessionRow, type Store } from './store.js';
 
@@ -845,6 +851,11 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     for (const client of clients) sendToClient(client, frame);
   }
 
+  /** Tells every client a Kingdom's Calendar events changed; one showing them reads them again. */
+  function sendCalendarChanged(node: string): void {
+    for (const client of clients) sendToClient(client, { kind: 'calendar-changed', node });
+  }
+
   /** Sends every client the rows of a Kingdom's feed that were added or changed, or (`cleared`) that it's gone. */
   function sendDeeds(node: string, deeds: Deed[], cleared = false): void {
     const frame = { kind: 'deeds', node, deeds, ...(cleared ? { cleared } : {}) } as const;
@@ -1155,6 +1166,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     }
     engines.delete(node);
     sendErrands(node);
+    sendCalendarChanged(node);
     sendDeeds(node, [], true);
     return reply.code(204).send();
   });
@@ -1399,6 +1411,80 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     if (!errand) return reply.code(404).send({ error: 'no such Errand on that Kingdom' });
     sendErrands(node);
     return { errand };
+  });
+  // The Calendar (docs/CALENDAR.md): the hub's own events per Kingdom, with its Patrols' runs and times beside them.
+  const whyNot = (error: z.ZodError): string => {
+    const issue = error.issues[0];
+    // A union says only "invalid"; the reason sits in the form that came closest.
+    const inner =
+      issue?.code === 'invalid_union'
+        ? issue.errors.flat().find((one) => one.code === 'custom' || one.code === 'invalid_format')
+        : undefined;
+    return `${issue?.path.join('.') || 'the event'}: ${inner?.message ?? issue?.message ?? 'not valid'}`;
+  };
+  app.get('/api/nodes/:node/calendar', async (request, reply) => {
+    const { node } = request.params as { node: string };
+    const query = z
+      .object({ from: z.coerce.number().int().min(0), to: z.coerce.number().int().max(8_000_000_000_000) })
+      .refine(({ from, to }) => to > from && to - from <= MAX_CALENDAR_DAYS * 24 * 60 * 60 * 1000)
+      .safeParse(request.query);
+    if (!query.success) {
+      return reply
+        .code(400)
+        .send({ error: `from and to are epoch milliseconds, at most ${MAX_CALENDAR_DAYS} days apart` });
+    }
+    const { from, to } = query.data;
+    const { entries, events } = store.calendarEvents(node, from, to);
+    const patrols = patrolEntries(
+      store.patrols(node),
+      (patrol) => store.patrolRuns(node, patrol, PATROL_RUNS_KEPT) ?? [],
+      from,
+      to,
+      Date.now(),
+    );
+    return {
+      entries: [...entries, ...patrols.entries],
+      events,
+      frequent: patrols.frequent,
+    } satisfies CalendarPage;
+  });
+  app.post('/api/nodes/:node/calendar/events', async (request, reply) => {
+    const { node } = request.params as { node: string };
+    const event = CalendarEventInput.safeParse(request.body);
+    if (!event.success) return reply.code(400).send({ error: whyNot(event.error) });
+    if (!nodes.has(node) && !registry?.ids().includes(node) && !store.knowsNode(node)) {
+      return reply.code(404).send({ error: 'this hub does not know that Kingdom' });
+    }
+    const added = store.addCalendarEvent(node, event.data, Date.now());
+    if ('refused' in added) return reply.code(409).send({ error: added.refused });
+    sendCalendarChanged(node);
+    return reply.code(201).send({ event: added });
+  });
+  app.put('/api/nodes/:node/calendar/events/:id', async (request, reply) => {
+    const { node, id } = request.params as { node: string; id: string };
+    const event = CalendarEventInput.safeParse(request.body);
+    if (!event.success) return reply.code(400).send({ error: whyNot(event.error) });
+    const saved = store.saveCalendarEvent(node, id, event.data, Date.now());
+    if (!saved) return reply.code(404).send({ error: 'no such event on that Kingdom' });
+    if ('refused' in saved) return reply.code(409).send({ error: saved.refused });
+    sendCalendarChanged(node);
+    return { event: saved };
+  });
+  app.post('/api/nodes/:node/calendar/events/:id/once', async (request, reply) => {
+    const { node, id } = request.params as { node: string; id: string };
+    const change = CalendarOnceChange.safeParse(request.body);
+    if (!change.success) return reply.code(400).send({ error: whyNot(change.error) });
+    const changed = store.changeCalendarOnce(node, id, change.data, Date.now());
+    if (!changed) return reply.code(404).send({ error: 'no such event on that Kingdom' });
+    if ('refused' in changed) return reply.code(409).send({ error: changed.refused });
+    sendCalendarChanged(node);
+    return { ok: true };
+  });
+  app.delete('/api/nodes/:node/calendar/events/:id', async (request, reply) => {
+    const { node, id } = request.params as { node: string; id: string };
+    if (!store.deleteCalendarEvent(node, id)) return reply.code(404).send({ error: 'no such event on that Kingdom' });
+    sendCalendarChanged(node);
+    return { ok: true };
   });
   // Patrols (docs/PATROLS.md). The hub keeps a Kingdom's list while it's offline too; changes go to the Kingdom, which
   // writes `patrol.json` and reports its list again.
@@ -2245,6 +2331,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
         if (inserted) {
           broadcast(envelope.data);
           if (envelope.data.type === 'errand.left') sendErrands(helloNode);
+          if (envelope.data.type === 'calendar.added') sendCalendarChanged(helloNode);
           const deedId = deedIdFor(envelope.data);
           const deedRow = deedId ? store.deed(helloNode, deedId) : undefined;
           if (deedRow) sendDeeds(helloNode, [deedRow]);

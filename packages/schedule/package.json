@@ -1,0 +1,27 @@
+{
+  "name": "@crystal-bridge/schedule",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crystal-bridge/crystal-bridge.git"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@crystal-bridge/protocol": "workspace:*",
+    "croner": "^11.0.1",
+    "rrule-temporal": "^2.3.0",
+    "temporal-polyfill": "^1.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0"
+  }
+}

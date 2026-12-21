@@ -4,7 +4,7 @@ import { RRuleTemporal } from 'rrule-temporal';
 import { Temporal } from 'temporal-polyfill';
 
 /**
- * The recurrence engine Scouts and Patrols share (docs/PATROLS.md, "Keep the watch"). It turns a schedule into the
+ * The recurrence engine Scouts, Patrols and the hub's Calendar share (docs/PATROLS.md, "Keep the watch"). It turns a schedule into the
  * times it gives; the run rules (jitter, catch-up, no overlap, pausing) stay with each scheduler.
  *
  * A `rule` is expanded in wall-clock time and only then placed in its zone, so daylight saving can't drop a run: a time
@@ -66,6 +66,7 @@ export function recurrenceOf(schedule: Schedule): Recurrence | string {
     return `schedule: "${timezone}" is no time zone this machine knows (try one like "America/Chicago")`;
   }
   if ('cron' in schedule) return cronOf(schedule.cron, timezone);
+  if (!zoneKnown(timezone)) return `schedule: "${timezone}" is no full zone name (try one like "America/Chicago")`;
   if ('once' in schedule) {
     const once = wallOf(schedule.once);
     if (!once) return `schedule: once: "${schedule.once}" is no date and time`;
@@ -234,6 +235,27 @@ function untilOf(value: string): Until | undefined {
 /** The instant a wall-clock time means in a zone: just after a gap for a skipped time, the first passing for a repeat. */
 function instantOf(wall: Temporal.PlainDateTime, timezone: string): number {
   return wall.toZonedDateTime(timezone, { disambiguation: 'compatible' }).epochMilliseconds;
+}
+
+/** The instant a wall-clock time such as `2026-12-01T09:00` means in a zone the caller knows to exist. */
+export const instantAt = (wall: string, timezone: string): number =>
+  instantOf(Temporal.PlainDateTime.from(wall), timezone);
+
+const zones = new Set<string>();
+
+/**
+ * Whether a wall-clock time can be placed in a zone. `Intl` alone won't do: it knows a few short names, such as PST,
+ * that `Temporal` refuses.
+ */
+export function zoneKnown(timezone: string): boolean {
+  if (zones.has(timezone)) return true;
+  try {
+    instantAt('2000-01-01T00:00', timezone);
+  } catch {
+    return false;
+  }
+  zones.add(timezone);
+  return true;
 }
 
 /** RFC 5545's basic form, `20261201T090000`. */

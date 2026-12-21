@@ -67,6 +67,7 @@ export default defineConfig({
           { text: 'Summons', link: '/summons' },
           { text: 'Scouts and Boards', link: '/scouts' },
           { text: 'Patrols', link: '/patrols' },
+          { text: 'The Calendar', link: '/calendar' },
           { text: 'Errands', link: '/errands' },
           { text: 'Deeds', link: '/deeds' },
           { text: 'The Library', link: '/library' },

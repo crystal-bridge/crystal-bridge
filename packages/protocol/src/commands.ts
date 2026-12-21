@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Appearance } from './appearance.js';
 import { Envelope } from './envelope.js';
+import { CalendarChangedFrame } from './calendar.js';
 import { DeedsFrame } from './deeds.js';
 import { ErrandsFrame } from './errands.js';
 import { LibraryChangedFrame, LibraryInfo } from './library.js';
@@ -495,6 +496,8 @@ export const HubToClient = z.discriminatedUnion('kind', [
   ErrandsFrame,
   /** Rows of a Kingdom's Deeds feed were added or changed; clients that don't know this frame ignore it. */
   DeedsFrame,
+  /** A Kingdom's Calendar events changed; clients that don't know this frame ignore it. */
+  CalendarChangedFrame,
   /** Files in a Kingdom's Library changed; clients that don't know this frame ignore it. */
   LibraryChangedFrame,
 ]);
