@@ -352,6 +352,8 @@ The Kingdom takes only a version number from the hub. It then:
    it loads. Everything so far leaves the running Kingdom alone. It needs `npm`: on Crystal's PATH on Linux and macOS,
    and on Windows beside `node.exe` (`node_modules\npm` in that folder), where the Node.js installer puts it. On Windows,
    being on PATH isn't enough.
+   This trial uses the Node the service names, the one the restart will use, so if that Node can't start, the update
+   fails and the Kingdom stays up. "When the service can't find Node", below, has the repair.
 4. Waits until no Quest there is busy, as a deploy does. A Quest with a background command or agent running counts as
    busy.
 5. Swaps to it and restarts. Idle Quests resume on their next follow-up.

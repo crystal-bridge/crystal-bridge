@@ -20,8 +20,8 @@ import {
   stagedDir,
   heldVersions,
   releaseId,
+  restartNode,
   rollbackRelease,
-  runningNode,
   selfUpdateBase,
   stageRelease,
   whyFailed,
@@ -96,10 +96,16 @@ describe('whyFailed', () => {
   });
 });
 
-describe('runningNode', () => {
-  it('is the file this process runs from, or the one on PATH once an upgrade has removed that', () => {
-    expect(runningNode(process.execPath)).toBe(process.execPath);
-    expect(runningNode('/gone/node')).toBe('node');
+describe('restartNode', () => {
+  it('is the Node the service names, not the file that led to when this process started', () => {
+    // After `brew upgrade`, that file can be gone, or there but missing a library it loads.
+    const started = { argv0: '/opt/homebrew/bin/node', execPath: '/opt/homebrew/Cellar/node/1.0.0/bin/node' };
+    expect(restartNode(started)).toBe('/opt/homebrew/bin/node');
+  });
+
+  it('is the file itself when a hand start named no full path, which only that shell could follow', () => {
+    expect(restartNode({ argv0: 'node', execPath: '/usr/bin/node' })).toBe('/usr/bin/node');
+    expect(restartNode({ argv0: './node', execPath: '/usr/bin/node' })).toBe('/usr/bin/node');
   });
 });
 

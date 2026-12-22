@@ -19,7 +19,7 @@ import {
   activateRelease,
   heldVersions,
   releaseId,
-  runningNode,
+  restartNode,
   selfUpdateBase,
   stageRelease,
   type ReleaseDeps,
@@ -100,7 +100,7 @@ function releaseDeps(base: string, env: Record<string, string | undefined>): Rel
   return {
     base,
     platform: process.platform,
-    nodeBin: runningNode(process.execPath),
+    nodeBin: restartNode(),
     fetch,
     verify: (tarball, version) =>
       verifyRelease(tarball, version, {
