@@ -9,7 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, posix } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix } from 'node:path';
 import { kingdomTarballUrl } from '@crystal-bridge/protocol';
 
 import { whyFailed } from '@crystal-bridge/release';
@@ -70,17 +70,13 @@ export interface ReleaseDeps {
 }
 
 /**
- * The Node to try a new release with. An upgrade can delete the file this process runs from while it carries on, or
- * leave it without a library it loads (Homebrew does both), which would otherwise fail every self-update until the
- * next restart. Only running it tells.
+ * The Node to try a new release with: the one the service names, which is how it started this process and what it will
+ * start the new release with. `execPath` is the file that led to at the time, and an upgrade can since have deleted
+ * it or taken a library it loads (Homebrew does both). Any other Node could pass the trial when the service's can't
+ * start, and the restart would then take the Kingdom down. A service always names a full path; a hand start may not.
  */
-export async function runningNode(execPath: string, exec: ReleaseDeps['exec']): Promise<string> {
-  try {
-    await exec(execPath, ['--version']);
-    return execPath;
-  } catch {
-    return 'node';
-  }
+export function restartNode(started: Pick<NodeJS.Process, 'argv0' | 'execPath'> = process): string {
+  return isAbsolute(started.argv0) ? started.argv0 : started.execPath;
 }
 
 /** npm's own script through node: on Windows `npm` is a `.cmd`, which can't be started without a shell. */

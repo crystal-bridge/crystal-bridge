@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -13,7 +12,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kingdomTarballUrl } from '@crystal-bridge/protocol';
 import {
@@ -22,8 +20,8 @@ import {
   stagedDir,
   heldVersions,
   releaseId,
+  restartNode,
   rollbackRelease,
-  runningNode,
   selfUpdateBase,
   stageRelease,
   whyFailed,
@@ -98,24 +96,16 @@ describe('whyFailed', () => {
   });
 });
 
-describe('runningNode', () => {
-  const run = promisify(execFile);
-  const exec = async (file: string, args: string[]) => (await run(file, args)).stdout;
-
-  it('is the file this process runs from', async () => {
-    expect(await runningNode(process.execPath, exec)).toBe(process.execPath);
+describe('restartNode', () => {
+  it('is the Node the service names, not the file that led to when this process started', () => {
+    // After `brew upgrade`, that file can be gone, or there but missing a library it loads.
+    const started = { argv0: '/opt/homebrew/bin/node', execPath: '/opt/homebrew/Cellar/node/1.0.0/bin/node' };
+    expect(restartNode(started)).toBe('/opt/homebrew/bin/node');
   });
 
-  it('is the one on PATH once an upgrade has removed that file', async () => {
-    expect(await runningNode('/gone/node', exec)).toBe('node');
-  });
-
-  it('is the one on PATH when that file is still there but an upgrade took a library it loads', async () => {
-    // What dyld does to it: the program aborts before it runs anything.
-    const aborts = async (file: string) => {
-      throw new Error(`Command failed: ${file} --version\ndyld: Library not loaded: libllhttp.9.4.dylib`);
-    };
-    expect(await runningNode(process.execPath, aborts)).toBe('node');
+  it('is the file itself when a hand start named no full path, which only that shell could follow', () => {
+    expect(restartNode({ argv0: 'node', execPath: '/usr/bin/node' })).toBe('/usr/bin/node');
+    expect(restartNode({ argv0: './node', execPath: '/usr/bin/node' })).toBe('/usr/bin/node');
   });
 });
 
