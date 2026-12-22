@@ -96,23 +96,24 @@ const PATROLS_FROM_APP = process.env.CRYSTAL_PATROLS_FROM_APP !== 'off';
 const EXIT_RESTART = 75;
 
 /** What installing a release touches, for real. It gets the sessions' environment, which holds no token. */
-function releaseDeps(base: string, env: Record<string, string | undefined>): ReleaseDeps {
+async function releaseDeps(base: string, env: Record<string, string | undefined>): Promise<ReleaseDeps> {
+  const exec: ReleaseDeps['exec'] = (file, args, cwd) =>
+    new Promise((resolve, reject) => {
+      execFile(file, args, { cwd, env, timeout: 300_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) =>
+        error ? reject(new Error(`${error.message}\n${stderr}`.trim())) : resolve(stdout),
+      );
+    });
   return {
     base,
     platform: process.platform,
-    nodeBin: runningNode(process.execPath),
+    nodeBin: await runningNode(process.execPath, exec),
     fetch,
     verify: (tarball, version) =>
       verifyRelease(tarball, version, {
         fetch,
         trustedRoot: async () => (await import('@sigstore/tuf')).getTrustedRoot({ cachePath: join(base, 'tuf') }),
       }),
-    exec: (file, args, cwd) =>
-      new Promise((resolve, reject) => {
-        execFile(file, args, { cwd, env, timeout: 300_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) =>
-          error ? reject(new Error(`${error.message}\n${stderr}`.trim())) : resolve(stdout),
-        );
-      }),
+    exec,
   };
 }
 
@@ -139,7 +140,7 @@ async function main(): Promise<void> {
       ? createUpdater({
           current: VERSION,
           held: () => heldVersions(updateBase),
-          stage: (version) => stageRelease(version, releaseDeps(updateBase, sessionEnv)),
+          stage: async (version) => stageRelease(version, await releaseDeps(updateBase, sessionEnv)),
           activate: (version) => activateRelease(version, { base: updateBase, platform: process.platform }),
           busy: () => node.status().busy.length > 0,
           report: (state) => node.reportSelfUpdate(state),

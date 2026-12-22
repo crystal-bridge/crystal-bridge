@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -12,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kingdomTarballUrl } from '@crystal-bridge/protocol';
 import {
@@ -97,9 +99,23 @@ describe('whyFailed', () => {
 });
 
 describe('runningNode', () => {
-  it('is the file this process runs from, or the one on PATH once an upgrade has removed that', () => {
-    expect(runningNode(process.execPath)).toBe(process.execPath);
-    expect(runningNode('/gone/node')).toBe('node');
+  const run = promisify(execFile);
+  const exec = async (file: string, args: string[]) => (await run(file, args)).stdout;
+
+  it('is the file this process runs from', async () => {
+    expect(await runningNode(process.execPath, exec)).toBe(process.execPath);
+  });
+
+  it('is the one on PATH once an upgrade has removed that file', async () => {
+    expect(await runningNode('/gone/node', exec)).toBe('node');
+  });
+
+  it('is the one on PATH when that file is still there but an upgrade took a library it loads', async () => {
+    // What dyld does to it: the program aborts before it runs anything.
+    const aborts = async (file: string) => {
+      throw new Error(`Command failed: ${file} --version\ndyld: Library not loaded: libllhttp.9.4.dylib`);
+    };
+    expect(await runningNode(process.execPath, aborts)).toBe('node');
   });
 });
 

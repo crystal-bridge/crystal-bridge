@@ -70,11 +70,17 @@ export interface ReleaseDeps {
 }
 
 /**
- * The Node to try a new release with. An upgrade can delete the file this process runs from while it carries on, which
- * would otherwise fail every self-update until the next restart.
+ * The Node to try a new release with. An upgrade can delete the file this process runs from while it carries on, or
+ * leave it without a library it loads (Homebrew does both), which would otherwise fail every self-update until the
+ * next restart. Only running it tells.
  */
-export function runningNode(execPath: string): string {
-  return existsSync(execPath) ? execPath : 'node';
+export async function runningNode(execPath: string, exec: ReleaseDeps['exec']): Promise<string> {
+  try {
+    await exec(execPath, ['--version']);
+    return execPath;
+  } catch {
+    return 'node';
+  }
 }
 
 /** npm's own script through node: on Windows `npm` is a `.cmd`, which can't be started without a shell. */

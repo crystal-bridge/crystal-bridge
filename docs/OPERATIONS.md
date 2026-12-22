@@ -352,6 +352,8 @@ The Kingdom takes only a version number from the hub. It then:
    it loads. Everything so far leaves the running Kingdom alone. It needs `npm`: on Crystal's PATH on Linux and macOS,
    and on Windows beside `node.exe` (`node_modules\npm` in that folder), where the Node.js installer puts it. On Windows,
    being on PATH isn't enough.
+   The new copy runs on the Node that Crystal is running on, or on the `node` on PATH if an upgrade such as
+   `brew upgrade` has since removed that one or left it unable to start.
 4. Waits until no Quest there is busy, as a deploy does. A Quest with a background command or agent running counts as
    busy.
 5. Swaps to it and restarts. Idle Quests resume on their next follow-up.
