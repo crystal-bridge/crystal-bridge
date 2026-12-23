@@ -43,13 +43,13 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @fastify/forwarded 3.1.2: MIT
 - @fastify/merge-json-schemas 0.2.2: MIT
 - @fastify/proxy-addr 5.1.2: MIT
-- @fastify/rate-limit 11.2.2: MIT
+- @fastify/rate-limit 11.3.0: MIT
 - @fastify/send 4.2.0: MIT
 - @fastify/static 10.1.11: MIT
-- @fastify/websocket 11.3.7: MIT
-- @fontsource/atkinson-hyperlegible 5.3.0: OFL-1.1
-- @fontsource/jersey-15 5.3.0: OFL-1.1
-- @fontsource/jetbrains-mono 5.3.0: OFL-1.1
+- @fastify/websocket 11.3.8: MIT
+- @fontsource/atkinson-hyperlegible 5.3.1: OFL-1.1
+- @fontsource/jersey-15 5.3.1: OFL-1.1
+- @fontsource/jetbrains-mono 5.3.1: OFL-1.1
 - @gar/promise-retry 1.0.3: MIT
 - @hono/node-server 2.1.9: MIT
 - @iconify/types 2.0.0: MIT
@@ -61,10 +61,10 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @modelcontextprotocol/sdk 1.32.2: MIT
 - @pinojs/redact 0.4.0: MIT
 - @sigstore/bundle 5.0.1: Apache-2.0
-- @sigstore/core 4.0.1: Apache-2.0
+- @sigstore/core 4.0.2: Apache-2.0
 - @sigstore/protobuf-specs 0.5.2: Apache-2.0
-- @sigstore/tuf 5.0.1: Apache-2.0
-- @sigstore/verify 4.1.3: Apache-2.0
+- @sigstore/tuf 5.0.2: Apache-2.0
+- @sigstore/verify 4.1.5: Apache-2.0
 - @tufjs/canonical-json 2.0.0: MIT
 - @tufjs/models 5.0.3: MIT
 - @types/d3 7.4.3: MIT
@@ -106,7 +106,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @types/katex 0.16.8: MIT
 - @types/mdast 4.0.4: MIT
 - @types/ms 2.1.0: MIT
-- @types/react 19.3.0: MIT
+- @types/react 19.3.4: MIT
 - @types/trusted-types 2.0.7: MIT
 - @types/unist 2.0.11, 3.0.3: MIT
 - @ungap/structured-clone 1.4.0: ISC
@@ -145,7 +145,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - cors 2.8.6: MIT
 - cose-base 1.0.3, 2.2.0: MIT
 - croner 11.0.1: MIT
-- cross-spawn 7.0.6: MIT
+- cross-spawn 7.1.2: MIT
 - csstype 3.2.3: MIT
 - cytoscape 3.35.0: MIT
 - cytoscape-cose-bilkent 4.1.0: MIT
@@ -220,7 +220,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - fast-json-stringify 7.2.0: MIT
 - fast-querystring 1.1.2: MIT
 - fast-uri 3.1.9, 4.2.3: BSD-3-Clause
-- fastify 5.12.8: MIT
+- fastify 5.12.10: MIT
 - fastify-plugin 6.0.1: MIT
 - fastq 1.20.3: ISC
 - finalhandler 2.1.1: MIT
@@ -245,13 +245,13 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - hast-util-whitespace 3.0.0: MIT
 - hastscript 9.0.3: MIT
 - highlight.js 11.11.2: BSD-3-Clause
-- hono 4.13.19: MIT
+- hono 4.13.27: MIT
 - html-url-attributes 3.0.1: MIT
 - http_ece 1.2.0: MIT
 - http-errors 2.0.1: MIT
 - https-proxy-agent 7.0.6: MIT
 - iconv-lite 0.6.3, 0.7.3: MIT
-- ignore 7.0.16: MIT
+- ignore 7.0.18: MIT
 - import-meta-resolve 4.2.0: MIT
 - inherits 2.0.4: ISC
 - inline-style-parser 0.2.7: MIT
@@ -335,7 +335,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - mime-db 1.54.0: MIT
 - mime-types 3.0.2: MIT
 - minimalistic-assert 1.0.1: ISC
-- minimatch 11.0.9: BlueOak-1.0.0
+- minimatch 11.0.13: BlueOak-1.0.0
 - minimist 1.2.8: MIT
 - minipass 7.1.3: BlueOak-1.0.0
 - ms 2.1.3: MIT
@@ -386,7 +386,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - robust-predicates 3.0.3: Unlicense
 - roughjs 4.6.6: MIT
 - router 2.2.0: MIT
-- rrule-temporal 2.3.0: MIT
+- rrule-temporal 2.3.2: MIT
 - rw 1.3.3: BSD-3-Clause
 - safe-buffer 5.2.1: MIT
 - safe-regex2 5.1.2: MIT
@@ -415,10 +415,10 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - style-to-js 1.1.21: MIT
 - style-to-object 1.0.14: MIT
 - stylis 4.4.0: MIT
-- supports-color 10.2.2: MIT
-- temporal-polyfill 1.0.8: MIT
+- supports-color 11.0.0: MIT
+- temporal-polyfill 1.0.9: MIT
 - temporal-spec 1.0.1: Apache-2.0
-- temporal-utils 1.0.4: MIT
+- temporal-utils 1.0.5: MIT
 - thread-stream 4.2.0: MIT
 - tinyexec 1.3.1: MIT
 - toad-cache 3.7.4: MIT
