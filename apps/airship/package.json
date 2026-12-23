@@ -39,7 +39,7 @@
     "@sigstore/tuf": "^5.0.2",
     "@sigstore/verify": "^4.1.5",
     "better-sqlite3": "^13.2.0",
-    "croner": "^11.0.1",
+    "croner": "^11.2.0",
     "fastify": "^5.12.10",
     "rrule-temporal": "^2.3.2",
     "temporal-polyfill": "^1.0.9",
@@ -56,6 +56,6 @@
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
-    "ws": "^8.23.0"
+    "ws": "^8.23.4"
   }
 }
