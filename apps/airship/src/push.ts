@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import webpush from 'web-push';
+import { generateVAPIDKeys, sendNotification } from 'web-push';
 import { z } from 'zod';
 import { type Attention, type PushSubscriptionJson, pushNotificationFor } from '@crystal-bridge/protocol';
 import type { Store } from './store.js';
@@ -13,7 +13,7 @@ export type VapidKeys = z.infer<typeof VapidKeys>;
  */
 export function loadVapidKeys(path: string): VapidKeys {
   if (existsSync(path)) return VapidKeys.parse(JSON.parse(readFileSync(path, 'utf8')));
-  const keys = webpush.generateVAPIDKeys();
+  const keys = generateVAPIDKeys();
   writeFileSync(path, `${JSON.stringify(keys, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
   chmodSync(path, 0o600);
   return keys;
@@ -27,7 +27,7 @@ export type PushSend = (subscription: PushSubscriptionJson, payload: string, top
 
 export function webPushSender(keys: VapidKeys, subject: string): PushSend {
   return (subscription, payload, topic) =>
-    webpush.sendNotification(subscription, payload, {
+    sendNotification(subscription, payload, {
       vapidDetails: { subject, ...keys },
       TTL: 60 * 60,
       urgency: 'high',

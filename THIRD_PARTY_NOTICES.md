@@ -114,7 +114,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @xterm/headless 6.0.0: MIT
 - abstract-logging 2.0.1: MIT
 - accepts 2.0.0: MIT
-- agent-base 7.1.4: MIT
+- agent-base 9.0.0: MIT
 - ajv 8.20.0: MIT
 - ajv-formats 3.0.1: MIT
 - asn1.js 5.4.1: MIT
@@ -247,9 +247,9 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - highlight.js 11.11.2: BSD-3-Clause
 - hono 4.13.27: MIT
 - html-url-attributes 3.0.1: MIT
-- http_ece 1.2.0: MIT
+- http_ece 1.2.1: MIT
 - http-errors 2.0.1: MIT
-- https-proxy-agent 7.0.6: MIT
+- https-proxy-agent 9.1.0: MIT
 - iconv-lite 0.6.3, 0.7.3: MIT
 - ignore 7.0.18: MIT
 - import-meta-resolve 4.2.0: MIT
@@ -336,7 +336,6 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - mime-types 3.0.2: MIT
 - minimalistic-assert 1.0.1: ISC
 - minimatch 11.0.13: BlueOak-1.0.0
-- minimist 1.2.8: MIT
 - minipass 7.1.3: BlueOak-1.0.0
 - ms 2.1.3: MIT
 - negotiator 1.1.0: MIT
@@ -363,6 +362,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - process-warning 5.1.1: MIT
 - property-information 7.2.0: MIT
 - proxy-addr 2.0.8: MIT
+- proxy-agent-negotiate 1.1.0: MIT
 - qs 6.17.0: BSD-3-Clause
 - quick-format-unescaped 4.0.4: MIT
 - range-parser 1.3.0: MIT
@@ -442,7 +442,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - vfile-location 5.0.4: MIT
 - vfile-message 4.0.3: MIT
 - web-namespaces 2.0.1: MIT
-- web-push 3.6.7: MPL-2.0
+- web-push 4.0.0: MPL-2.0
 - which 2.0.2: ISC
 - wrappy 1.0.2: ISC
 - ws 8.23.0: MIT
@@ -11075,29 +11075,6 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim._**
 ```
 
-### minimist
-
-```text
-This software is released under the MIT license:
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
 ### minipass
 
 ```text
@@ -11805,6 +11782,10 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+### proxy-agent-negotiate
+
+MIT (no licence file shipped)
 
 ### qs
 
