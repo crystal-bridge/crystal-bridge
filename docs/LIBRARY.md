@@ -57,7 +57,7 @@ extensions), plus:
   a diagram's `%%{init}%%` block can't set styles or fonts (`themeCSS`, `fontFamily` and the other keys on Mermaid's
   `secure` list). A diagram that fails to parse shows its source and the error. Mermaid's code loads only when a Tome
   holds a diagram.
-- **Maths**, written as `$…$` inline and `$$…$$` as a block, rendered with KaTeX at 0.16.10 or later, with
+- **Maths**, written as `$…$` inline and `$$…$$` as a block, rendered with KaTeX at 0.18.2 or later, with
   `trust: false` (a formula can't carry links or styles) and a cap on macro expansion. Its code loads only when a Tome
   holds maths.
 - **Code blocks** highlighted by language, with the chat's copy button. The highlighter loads only when a Tome holds

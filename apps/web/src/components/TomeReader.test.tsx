@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { LibraryTome } from '@crystal-bridge/protocol';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -140,6 +142,18 @@ describe('a Markdown Tome', () => {
     const { container } = show('Inline $x^2$ here.\n\n$$\nt_n = 2^n\n$$\n');
     await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(2));
     expect(container.querySelector('.katex-display')).not.toBeNull();
+  });
+
+  it('draws formulas with the KaTeX whose stylesheet it loads, since the class names differ between versions', async () => {
+    const require = createRequire(import.meta.url);
+    const css = readFileSync(require.resolve('katex/dist/katex.min.css'), 'utf8');
+    const drawnBy = createRequire(require.resolve('rehype-katex'))('katex') as { version: string };
+    expect(css).toContain(`content:"${drawnBy.version}"`);
+    const { container } = show('$\\Huge x$');
+    await waitFor(() => expect(container.querySelector('.katex')).not.toBeNull());
+    const sized = [...css.matchAll(/[^{},]*sizing\.reset-size[^{},]*/g)].map(([selector]) => selector);
+    expect(sized.length).toBeGreaterThan(0);
+    expect(container.querySelector(sized.join(','))).not.toBeNull();
   });
 
   it('gives a formula no links, whatever it asks for', async () => {

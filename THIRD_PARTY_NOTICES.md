@@ -43,13 +43,13 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @fastify/forwarded 3.1.2: MIT
 - @fastify/merge-json-schemas 0.2.2: MIT
 - @fastify/proxy-addr 5.1.2: MIT
-- @fastify/rate-limit 11.2.2: MIT
+- @fastify/rate-limit 11.3.0: MIT
 - @fastify/send 4.2.0: MIT
 - @fastify/static 10.1.11: MIT
-- @fastify/websocket 11.3.7: MIT
-- @fontsource/atkinson-hyperlegible 5.3.0: OFL-1.1
-- @fontsource/jersey-15 5.3.0: OFL-1.1
-- @fontsource/jetbrains-mono 5.3.0: OFL-1.1
+- @fastify/websocket 11.3.8: MIT
+- @fontsource/atkinson-hyperlegible 5.3.1: OFL-1.1
+- @fontsource/jersey-15 5.3.1: OFL-1.1
+- @fontsource/jetbrains-mono 5.3.1: OFL-1.1
 - @gar/promise-retry 1.0.3: MIT
 - @hono/node-server 2.1.9: MIT
 - @iconify/types 2.0.0: MIT
@@ -61,10 +61,10 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @modelcontextprotocol/sdk 1.32.2: MIT
 - @pinojs/redact 0.4.0: MIT
 - @sigstore/bundle 5.0.1: Apache-2.0
-- @sigstore/core 4.0.1: Apache-2.0
+- @sigstore/core 4.0.2: Apache-2.0
 - @sigstore/protobuf-specs 0.5.2: Apache-2.0
-- @sigstore/tuf 5.0.1: Apache-2.0
-- @sigstore/verify 4.1.3: Apache-2.0
+- @sigstore/tuf 5.0.2: Apache-2.0
+- @sigstore/verify 4.1.5: Apache-2.0
 - @tufjs/canonical-json 2.0.0: MIT
 - @tufjs/models 5.0.3: MIT
 - @types/d3 7.4.3: MIT
@@ -106,7 +106,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @types/katex 0.16.8: MIT
 - @types/mdast 4.0.4: MIT
 - @types/ms 2.1.0: MIT
-- @types/react 19.3.0: MIT
+- @types/react 19.3.4: MIT
 - @types/trusted-types 2.0.7: MIT
 - @types/unist 2.0.11, 3.0.3: MIT
 - @ungap/structured-clone 1.4.0: ISC
@@ -114,7 +114,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - @xterm/headless 6.0.0: MIT
 - abstract-logging 2.0.1: MIT
 - accepts 2.0.0: MIT
-- agent-base 7.1.4: MIT
+- agent-base 9.0.0: MIT
 - ajv 8.20.0: MIT
 - ajv-formats 3.0.1: MIT
 - asn1.js 5.4.1: MIT
@@ -137,7 +137,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - character-reference-invalid 2.0.1: MIT
 - chevrotain 13.2.0: Apache-2.0
 - comma-separated-tokens 2.0.3: MIT
-- commander 7.2.0, 8.3.0, 15.1.0: MIT
+- commander 7.2.0, 15.1.0: MIT
 - content-disposition 2.0.1, 3.0.0: MIT
 - content-type 1.0.5, 2.1.0: MIT
 - cookie 0.7.2, 2.0.1: MIT
@@ -145,7 +145,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - cors 2.8.6: MIT
 - cose-base 1.0.3, 2.2.0: MIT
 - croner 11.0.1: MIT
-- cross-spawn 7.0.6: MIT
+- cross-spawn 7.1.2: MIT
 - csstype 3.2.3: MIT
 - cytoscape 3.35.0: MIT
 - cytoscape-cose-bilkent 4.1.0: MIT
@@ -201,7 +201,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - elkjs 0.12.1: EPL-2.0 OR GPL-3.0-or-later, used under EPL-2.0; source: https://github.com/kieler/elkjs
 - encodeurl 2.0.0: MIT
 - end-of-stream 1.4.5: MIT
-- entities 8.1.0: BSD-2-Clause
+- entities 9.0.0: BSD-2-Clause
 - es-define-property 1.0.1: MIT
 - es-errors 1.3.0: MIT
 - es-object-atoms 1.1.2: MIT
@@ -220,7 +220,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - fast-json-stringify 7.2.0: MIT
 - fast-querystring 1.1.2: MIT
 - fast-uri 3.1.9, 4.2.3: BSD-3-Clause
-- fastify 5.12.8: MIT
+- fastify 5.12.10: MIT
 - fastify-plugin 6.0.1: MIT
 - fastq 1.20.3: ISC
 - finalhandler 2.1.1: MIT
@@ -245,13 +245,13 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - hast-util-whitespace 3.0.0: MIT
 - hastscript 9.0.3: MIT
 - highlight.js 11.11.2: BSD-3-Clause
-- hono 4.13.19: MIT
+- hono 4.13.27: MIT
 - html-url-attributes 3.0.1: MIT
-- http_ece 1.2.0: MIT
+- http_ece 1.2.1: MIT
 - http-errors 2.0.1: MIT
-- https-proxy-agent 7.0.6: MIT
+- https-proxy-agent 9.1.0: MIT
 - iconv-lite 0.6.3, 0.7.3: MIT
-- ignore 7.0.16: MIT
+- ignore 7.0.18: MIT
 - import-meta-resolve 4.2.0: MIT
 - inherits 2.0.4: ISC
 - inline-style-parser 0.2.7: MIT
@@ -271,7 +271,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - json-schema-typed 8.0.2: BSD-2-Clause
 - jwa 2.0.1: MIT
 - jws 4.0.1: MIT
-- katex 0.16.47, 0.18.10: MIT
+- katex 0.18.10, 0.19.1: MIT
 - khroma 2.1.0: MIT
 - layout-base 1.0.2, 2.0.1: MIT
 - light-my-request 6.8.0: BSD-3-Clause
@@ -335,8 +335,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - mime-db 1.54.0: MIT
 - mime-types 3.0.2: MIT
 - minimalistic-assert 1.0.1: ISC
-- minimatch 11.0.9: BlueOak-1.0.0
-- minimist 1.2.8: MIT
+- minimatch 11.0.13: BlueOak-1.0.0
 - minipass 7.1.3: BlueOak-1.0.0
 - ms 2.1.3: MIT
 - negotiator 1.1.0: MIT
@@ -348,7 +347,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - once 1.4.0: ISC
 - package-manager-detector 1.9.0: MIT
 - parse-entities 4.0.2: MIT
-- parse5 8.0.1: MIT
+- parse5 8.1.1: MIT
 - parseurl 1.3.3: MIT
 - path-data-parser 0.1.0: MIT
 - path-key 3.1.1: MIT
@@ -363,6 +362,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - process-warning 5.1.1: MIT
 - property-information 7.2.0: MIT
 - proxy-addr 2.0.8: MIT
+- proxy-agent-negotiate 1.1.0: MIT
 - qs 6.17.0: BSD-3-Clause
 - quick-format-unescaped 4.0.4: MIT
 - range-parser 1.3.0: MIT
@@ -386,7 +386,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - robust-predicates 3.0.3: Unlicense
 - roughjs 4.6.6: MIT
 - router 2.2.0: MIT
-- rrule-temporal 2.3.0: MIT
+- rrule-temporal 2.3.2: MIT
 - rw 1.3.3: BSD-3-Clause
 - safe-buffer 5.2.1: MIT
 - safe-regex2 5.1.2: MIT
@@ -394,7 +394,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - safer-buffer 2.1.2: MIT
 - scheduler 0.28.0: MIT
 - secure-json-parse 4.1.1: BSD-3-Clause
-- semver 7.8.5: ISC
+- semver 7.8.6: ISC
 - send 1.2.1: MIT
 - serve-static 2.2.1: MIT
 - set-cookie-parser 3.2.1: MIT
@@ -415,10 +415,10 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - style-to-js 1.1.21: MIT
 - style-to-object 1.0.14: MIT
 - stylis 4.4.0: MIT
-- supports-color 10.2.2: MIT
-- temporal-polyfill 1.0.8: MIT
+- supports-color 11.0.0: MIT
+- temporal-polyfill 1.0.9: MIT
 - temporal-spec 1.0.1: Apache-2.0
-- temporal-utils 1.0.4: MIT
+- temporal-utils 1.0.5: MIT
 - thread-stream 4.2.0: MIT
 - tinyexec 1.3.1: MIT
 - toad-cache 3.7.4: MIT
@@ -442,7 +442,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - vfile-location 5.0.4: MIT
 - vfile-message 4.0.3: MIT
 - web-namespaces 2.0.1: MIT
-- web-push 3.6.7: MPL-2.0
+- web-push 4.0.0: MPL-2.0
 - which 2.0.2: ISC
 - wrappy 1.0.2: ISC
 - ws 8.23.0: MIT
@@ -11075,29 +11075,6 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim._**
 ```
 
-### minimist
-
-```text
-This software is released under the MIT license:
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
 ### minipass
 
 ```text
@@ -11805,6 +11782,10 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+### proxy-agent-negotiate
+
+MIT (no licence file shipped)
 
 ### qs
 

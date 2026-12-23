@@ -273,7 +273,10 @@ describe('ProjectsView', () => {
     expect(segments).toHaveLength(3);
     expect(segments[0]!.className).toMatch(/text-red-/);
     expect(segments[1]!.className).toMatch(/text-emerald-/);
-    expect(segments.map((segment) => segment.style.width)).toEqual(Array(3).fill('33.33333333333333%'));
+    for (const segment of segments) {
+      expect(segment.style.width).toMatch(/%$/);
+      expect(parseFloat(segment.style.width)).toBeCloseTo(100 / 3, 3); // the DOM may round it
+    }
   });
 
   it('sets a label pill’s text colours for both themes from its colour', () => {
