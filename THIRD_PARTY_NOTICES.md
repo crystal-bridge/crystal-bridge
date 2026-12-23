@@ -201,7 +201,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - elkjs 0.12.1: EPL-2.0 OR GPL-3.0-or-later, used under EPL-2.0; source: https://github.com/kieler/elkjs
 - encodeurl 2.0.0: MIT
 - end-of-stream 1.4.5: MIT
-- entities 8.1.0: BSD-2-Clause
+- entities 9.0.0: BSD-2-Clause
 - es-define-property 1.0.1: MIT
 - es-errors 1.3.0: MIT
 - es-object-atoms 1.1.2: MIT
@@ -347,7 +347,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - once 1.4.0: ISC
 - package-manager-detector 1.9.0: MIT
 - parse-entities 4.0.2: MIT
-- parse5 8.0.1: MIT
+- parse5 8.1.1: MIT
 - parseurl 1.3.3: MIT
 - path-data-parser 0.1.0: MIT
 - path-key 3.1.1: MIT
@@ -394,7 +394,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - safer-buffer 2.1.2: MIT
 - scheduler 0.28.0: MIT
 - secure-json-parse 4.1.1: BSD-3-Clause
-- semver 7.8.5: ISC
+- semver 7.8.6: ISC
 - send 1.2.1: MIT
 - serve-static 2.2.1: MIT
 - set-cookie-parser 3.2.1: MIT
