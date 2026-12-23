@@ -137,7 +137,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - character-reference-invalid 2.0.1: MIT
 - chevrotain 13.2.0: Apache-2.0
 - comma-separated-tokens 2.0.3: MIT
-- commander 7.2.0, 8.3.0, 15.1.0: MIT
+- commander 7.2.0, 15.1.0: MIT
 - content-disposition 2.0.1, 3.0.0: MIT
 - content-type 1.0.5, 2.1.0: MIT
 - cookie 0.7.2, 2.0.1: MIT
@@ -271,7 +271,7 @@ under that one below; for one used under EPL-2.0, the list says where its source
 - json-schema-typed 8.0.2: BSD-2-Clause
 - jwa 2.0.1: MIT
 - jws 4.0.1: MIT
-- katex 0.16.47, 0.18.10: MIT
+- katex 0.18.10, 0.19.1: MIT
 - khroma 2.1.0: MIT
 - layout-base 1.0.2, 2.0.1: MIT
 - light-my-request 6.8.0: BSD-3-Clause
