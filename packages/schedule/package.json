@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@crystal-bridge/protocol": "workspace:*",
-    "croner": "^11.0.1",
+    "croner": "^11.2.0",
     "rrule-temporal": "^2.3.2",
     "temporal-polyfill": "^1.0.9"
   },
